@@ -95,6 +95,21 @@ class UserDataRepository @Inject constructor(
     suspend fun setBlockedTags(tags: List<String>) =
         update { it.copy(blockedTags = tags.map(TagFilter::normalize).filter(String::isNotEmpty).distinct()) }
 
+    /** The whole user-data file as JSON, for Settings → Backup → Export. */
+    suspend fun exportJson(): String = json.encodeToString(UserData.serializer(), snapshot())
+
+    /** Merges a backup into the current data (see [UserDataMerge]) and returns what was added. */
+    suspend fun importData(incoming: UserData): UserDataMerge.Summary {
+        snapshot() // Make sure the file has loaded first, so the merge isn't based on empty data.
+        lateinit var summary: UserDataMerge.Summary
+        update { current ->
+            val (merged, s) = UserDataMerge.merge(current, incoming)
+            summary = s
+            merged
+        }
+        return summary
+    }
+
     suspend fun clearLearnedData() = update { it.copy(searchHistory = emptyList(), tagWeights = emptyMap()) }
 
     private suspend fun update(transform: (UserData) -> UserData) {
@@ -127,7 +142,7 @@ class UserDataRepository @Inject constructor(
     companion object {
         const val FILE_NAME = "doom34_data.json"
         const val MAX_HISTORY = 200
-        private const val MAX_TAGS = 500
+        const val MAX_TAGS = 500
         private const val SEARCH_WEIGHT = 3.0
         private const val OPEN_WEIGHT = 1.0
         private const val DECAY = 0.99

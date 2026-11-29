@@ -45,6 +45,9 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import java.time.LocalDate
 import androidx.compose.ui.platform.LocalContext
 import com.doom34.app.data.repo.AppSettings
 import com.doom34.app.lock.DeviceAuth
@@ -109,6 +112,33 @@ fun SettingsScreen(viewModel: SettingsViewModel = hiltViewModel()) {
             "Asks for your screen lock (PIN, pattern, password, or fingerprint/face) whenever Doom34 is opened " +
                 "or comes back from the background. It also hides the app's content in the recent apps screen.",
         )
+
+        Section("Backup")
+        Hint(
+            "Export saves your favorite posts, favorite, override and blocked tags, search history and learned feed tags " +
+                "to a file. Your API key and settings aren't included. Import merges a backup into what's already here " +
+                "and never deletes anything.",
+        )
+        val backupMessage by viewModel.backupMessage.collectAsStateWithLifecycle()
+        val exportLauncher = rememberLauncherForActivityResult(
+            ActivityResultContracts.CreateDocument("application/json"),
+        ) { uri -> if (uri != null) viewModel.exportTo(uri) }
+        val importLauncher = rememberLauncherForActivityResult(
+            ActivityResultContracts.OpenDocument(),
+        ) { uri -> if (uri != null) viewModel.importFrom(uri) }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = { exportLauncher.launch("doom34_backup_${LocalDate.now()}.json") }) { Text("Export") }
+            // JSON files often show up as octet-stream or plain text in file pickers, so accept anything.
+            OutlinedButton(onClick = { importLauncher.launch(arrayOf("*/*")) }) { Text("Import") }
+        }
+        backupMessage?.let {
+            Text(
+                it.text,
+                style = MaterialTheme.typography.bodySmall,
+                color = if (it.isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(top = 6.dp),
+            )
+        }
 
         Section("Blocked tags")
         Hint(
@@ -224,7 +254,7 @@ private fun AddTagField(onAdd: (String) -> Unit, placeholder: String = "add tag"
 private fun CredentialsForm(
     userId: String,
     apiKey: String,
-    message: SettingsViewModel.CredentialsMessage?,
+    message: SettingsViewModel.StatusMessage?,
     onSave: (String, String) -> Unit,
 ) {
     var id by remember(userId) { mutableStateOf(userId) }

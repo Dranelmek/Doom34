@@ -34,13 +34,15 @@ app/src/main/java/com/doom34/app/
 │  ├─ model/ Post, Tag, PageResult (0-based page, totalPages, hasNext/hasPrevious)
 │  ├─ repo/  PostRepository.search(tags, page), TagRepository (autocomplete, randomTag, artistTags),
 │  │         MediaRepository (copy image to clipboard via FileProvider, DownloadManager → Pictures/Doom34), TagFilter,
+│  │         BackupRepository (Settings → Backup: export/import the user-data JSON via SAF), UserDataMerge (pure import merge),
 │  │         SettingsRepository (DataStore → AppSettings), UserDataRepository (JSON file → UserData)
 │  └─ feed/  FeedQueryGenerator: pure, weighted 1–3 tag query, overrides used 90% of the time
 ├─ di/       NetworkModule (OkHttp, Retrofit), DataModule (Json, @ApplicationScope CoroutineScope)
 ├─ lock/     App lock: AppLockManager (locked StateFlow, re-locks on process ON_STOP), DeviceAuth (BiometricPrompt with
 │            BIOMETRIC_WEAK | DEVICE_CREDENTIAL), LockScreen (opaque overlay drawn above the NavHost in MainActivity)
 └─ ui/
-   ├─ LocalAppSettings.kt  CompositionLocal with the current AppSettings (grid columns, infinite scroll, credentials…)
+   ├─ LocalAppSettings.kt  CompositionLocals: current AppSettings, and LocalAppLocked
+   ├─ Orientation.kt       isLandscape(), gridColumns() (the column setting scaled up in landscape)
    ├─ theme/       Color.kt (brand palette), Type.kt (monospace labels), Theme.kt (light/dark, 2dp shapes)
    ├─ navigation/  Routes.kt (@Serializable routes + TopLevelTab enum), Doom34NavHost.kt (Scaffold + bottom bar, openTab/openScroll)
    ├─ components/  PagedGridContent (shared grid-tab body) + GridMiniPageSelector, PostGrid (video/GIF badges),
@@ -70,6 +72,10 @@ app/src/main/java/com/doom34/app/
 - **Learning:** `UserDataRepository.recordSearch(tags)` runs on submit. `recordPostOpened(tags)` runs when a post is shown in scroll mode.
   Weights decay ×0.99 on every write, are capped at 500 tags, and skip metadata tags (`IGNORED_TAGS`).
 - **Credentials:** `SettingsRepository` keeps `CredentialsHolder` in sync, and `AuthInterceptor` reads it on every request.
+- **Rotation / landscape:** MainActivity declares `configChanges` for orientation and size, so rotation **doesn't recreate
+  the activity**: videos keep playing, and Compose just recomposes with the new LocalConfiguration. Landscape shows a
+  NavigationRail instead of the bottom bar. The NavHost must stay at one fixed position in the tree (Doom34NavHost), or
+  rotating would reset screen state. Scroll mode sizes media with the pure `mediaDisplayWidth()` (MediaSizing.kt, unit-tested).
 - **App lock:** MainActivity is a `FragmentActivity` (BiometricPrompt needs one), and the window theme is AppCompat (the biometric
   fingerprint dialog on API < 28 needs that). The NavHost stays composed under `LockScreen`, so state survives unlocking.
   Separate windows (ModalBottomSheet, DropdownMenu) and video playback must check `LocalAppLocked` so they don't show or play
@@ -122,6 +128,8 @@ Change it only through `UserDataRepository`, which uses a mutex and an atomic wr
   If the source art changes, regenerate every `mipmap-*` density and `app/src/main/ic_launcher-playstore.png`.
 
 ## Status / next steps (keep this updated)
+**v1.1** adds Settings → Backup (export/import), landscape support (rail, more grid columns, contained media and video in
+scroll mode, no activity recreation on rotate), and the header banner and subtitle on the Search landing page.
 **v1 feature-complete.** Done: all four tabs (Search, Feed + Favorites, Random, Settings), scroll mode (pager and infinite,
 cross-page loading, video, immersive, preloading, tags below media), the long-press post menu, blocked tags, API error handling
 with hints, credential pasting, and unit tests (feed generator, errors/credentials, tag filter, tag_info parser).

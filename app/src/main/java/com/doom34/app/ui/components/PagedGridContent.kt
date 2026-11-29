@@ -19,7 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.doom34.app.data.model.Post
-import com.doom34.app.ui.LocalAppSettings
+import com.doom34.app.ui.gridColumns
 import com.doom34.app.ui.browse.GridUiState
 
 /**
@@ -38,7 +38,7 @@ fun PagedGridContent(
     emptyText: String = "No results.",
     header: @Composable () -> Unit,
 ) {
-    val columns = LocalAppSettings.current.gridColumns
+    val columns = gridColumns()
     val gridState = rememberLazyGridState()
     val result = state.result
     // Scroll to the top for each newly loaded page, but not when coming back from scroll mode with the same result.

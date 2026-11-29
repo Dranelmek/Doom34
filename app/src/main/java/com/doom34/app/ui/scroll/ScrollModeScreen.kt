@@ -19,7 +19,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
+import com.doom34.app.ui.isLandscape
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -166,20 +170,27 @@ private fun InfiniteViewer(state: ScrollUiState, onCurrent: (Int) -> Unit, onLon
     LaunchedEffect(listState) {
         snapshotFlow { listState.firstVisibleItemIndex }.distinctUntilChanged().collect(onCurrent)
     }
-    LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
-        items(state.items, key = { it.post.id }) { item ->
-            Column {
-                PostMedia(
-                    post = item.post,
-                    play = state.items.getOrNull(current)?.post?.id == item.post.id,
-                    onLongPress = { onLongPress(item.post) },
-                    modifier = Modifier.fillMaxWidth().aspectRatio(item.post.widthOverHeight),
-                )
-                HorizontalDivider(thickness = 3.dp, color = MaterialTheme.colorScheme.outline)
+    val landscape = isLandscape()
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val viewportWidth = maxWidth.value
+        val viewportHeight = maxHeight.value
+        LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
+            items(state.items, key = { it.post.id }) { item ->
+                val post = item.post
+                val width = mediaDisplayWidth(viewportWidth, viewportHeight, post.widthOverHeight, post.isVideo, landscape).dp
+                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                    PostMedia(
+                        post = post,
+                        play = state.items.getOrNull(current)?.post?.id == post.id,
+                        onLongPress = { onLongPress(post) },
+                        modifier = Modifier.width(width).aspectRatio(post.widthOverHeight),
+                    )
+                    HorizontalDivider(thickness = 3.dp, color = MaterialTheme.colorScheme.outline)
+                }
             }
-        }
-        if (state.loadingNext) {
-            item { LoadingRow() }
+            if (state.loadingNext) {
+                item { LoadingRow() }
+            }
         }
     }
     return current
@@ -200,10 +211,12 @@ private fun FullScreenPost(
     onTag: (String) -> Unit,
     onBack: () -> Unit,
 ) {
+    val landscape = isLandscape()
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val screenHeight = maxHeight
-        val fitsOnScreen = post.isVideo || maxWidth / post.widthOverHeight <= maxHeight
-        val mediaModifier = Modifier.fillMaxWidth().aspectRatio(post.widthOverHeight)
+        val mediaWidth = mediaDisplayWidth(maxWidth.value, maxHeight.value, post.widthOverHeight, post.isVideo, landscape).dp
+        val fitsOnScreen = mediaWidth / post.widthOverHeight <= maxHeight
+        val mediaModifier = Modifier.width(mediaWidth).aspectRatio(post.widthOverHeight)
         // Tap detection doesn't block drags (a drag cancels the tap), so scrolling and paging still work.
         val tapToGoBack = Modifier.pointerInput(onBack) { detectTapGestures(onTap = { onBack() }) }
         if (fitsOnScreen && !showTags) {
@@ -279,7 +292,8 @@ private fun LoadingRow() {
 private fun TopOverlay(state: ScrollUiState, currentIndex: Int, onBack: () -> Unit, onMenu: () -> Unit) {
     val item = state.items.getOrNull(currentIndex)
     val scrim = Modifier.background(Color.Black.copy(alpha = 0.45f), MaterialTheme.shapes.small)
-    Box(Modifier.fillMaxWidth().statusBarsPadding().padding(4.dp)) {
+    // safeDrawing: clear of the status bar when it's swiped in, and of the camera cutout (which is at the side in landscape).
+    Box(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing).padding(4.dp)) {
         IconButton(onClick = onBack, modifier = scrim) {
             Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = Color.White)
         }

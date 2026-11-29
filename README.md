@@ -68,6 +68,8 @@ In scroll mode (not infinite), **tapping the black area** around a post goes bac
 
 ### ⚙️ Settings
 - **Appearance:** dark mode, and grid columns (1–4).
+- **Backup:** export your favorites, tags, search history and learned feed tags to a JSON file, and import (merge) them
+  back, for example on a new phone. Your API key isn't included.
 - **Privacy → Lock app:** requires your phone's screen lock (PIN, pattern, password, or fingerprint/face) to open Doom34 or come back to it,
   and hides the app's content in the recent apps screen.
 - **Scroll mode:** infinite scroll on or off.
@@ -129,6 +131,7 @@ Every push to `main` builds a debug APK, which you can download from the **Actio
 - [x] Tags below images in scroll mode ("Show tags" setting)
 - [x] Tag long-press menu (favorite or block tag), tap outside the media to leave scroll mode
 - [x] App lock with the device's screen lock
+- [x] v1.1: Backup export/import, landscape support (side rail, wider grid, 16:9 video fills the screen), header banner on Search
 - [ ] Scroll mode: pinch-to-zoom
 - [ ] Tag autocomplete in search
 - [ ] Return to the grid at the page you scrolled to

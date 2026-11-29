@@ -3,7 +3,9 @@ package com.doom34.app.ui.settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.doom34.app.data.api.CredentialParser
+import android.net.Uri
 import com.doom34.app.data.repo.AppSettings
+import com.doom34.app.data.repo.BackupRepository
 import com.doom34.app.data.repo.SettingsRepository
 import com.doom34.app.data.repo.UserData
 import com.doom34.app.data.repo.UserDataRepository
@@ -22,16 +24,38 @@ class SettingsViewModel @Inject constructor(
     private val settingsRepo: SettingsRepository,
     private val userDataRepo: UserDataRepository,
     private val appLock: AppLockManager,
+    private val backup: BackupRepository,
 ) : ViewModel() {
+
+    /** Result of the last export or import, shown in Settings → Backup. */
+    private val _backupMessage = MutableStateFlow<StatusMessage?>(null)
+    val backupMessage: StateFlow<StatusMessage?> = _backupMessage.asStateFlow()
+
+    fun exportTo(uri: Uri) = launch {
+        _backupMessage.value = try {
+            backup.export(uri)
+            StatusMessage("Exported.", isError = false)
+        } catch (e: Exception) {
+            StatusMessage("Export failed: ${e.message ?: "error"}", isError = true)
+        }
+    }
+
+    fun importFrom(uri: Uri) = launch {
+        _backupMessage.value = try {
+            StatusMessage(backup.import(uri).describe(), isError = false)
+        } catch (e: Exception) {
+            StatusMessage(e.message ?: "Import failed", isError = true)
+        }
+    }
 
     val settings: Flow<AppSettings> = settingsRepo.settings
     val userData: StateFlow<UserData> = userDataRepo.data
 
     /** Result of the last credentials save, shown under the Save button. */
-    private val _credentialsMessage = MutableStateFlow<CredentialsMessage?>(null)
-    val credentialsMessage: StateFlow<CredentialsMessage?> = _credentialsMessage.asStateFlow()
+    private val _credentialsMessage = MutableStateFlow<StatusMessage?>(null)
+    val credentialsMessage: StateFlow<StatusMessage?> = _credentialsMessage.asStateFlow()
 
-    data class CredentialsMessage(val text: String, val isError: Boolean)
+    data class StatusMessage(val text: String, val isError: Boolean)
 
     fun setDarkMode(value: Boolean) = launch { settingsRepo.setDarkMode(value) }
     fun setGridColumns(value: Int) = launch { settingsRepo.setGridColumns(value) }
@@ -52,7 +76,7 @@ class SettingsViewModel @Inject constructor(
         val parsed = CredentialParser.resolve(userIdField, apiKeyField)
         val current = settingsRepo.settings.first()
         if (parsed.userId == null && parsed.apiKey == null) {
-            _credentialsMessage.value = CredentialsMessage(
+            _credentialsMessage.value = StatusMessage(
                 "Nothing saved: no user_id or api_key was found in the fields.", isError = true,
             )
             return@launch
@@ -61,15 +85,15 @@ class SettingsViewModel @Inject constructor(
         val apiKey = parsed.apiKey ?: current.apiKey
         settingsRepo.setCredentials(userId, apiKey)
         _credentialsMessage.value = when {
-            userId.isBlank() -> CredentialsMessage(
+            userId.isBlank() -> StatusMessage(
                 "Saved the api_key, but no user_id was found. Enter your user_id: it's the number at the end of " +
                     "your profile page's URL on the site (…&s=profile&id=NUMBER).",
                 isError = true,
             )
-            apiKey.isBlank() -> CredentialsMessage(
+            apiKey.isBlank() -> StatusMessage(
                 "Saved the user_id, but no api_key was found. Paste the api_key from the Options page.", isError = true,
             )
-            else -> CredentialsMessage("Saved. Try a search now.", isError = false)
+            else -> StatusMessage("Saved. Try a search now.", isError = false)
         }
     }
 
