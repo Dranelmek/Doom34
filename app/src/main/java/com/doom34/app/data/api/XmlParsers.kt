@@ -18,6 +18,7 @@ object XmlParsers {
         while (parser.next() != XmlPullParser.END_DOCUMENT) {
             if (parser.eventType != XmlPullParser.START_TAG) continue
             when (parser.name) {
+                "error", "response" -> parser.throwIfError()
                 "posts" -> count = parser.attr("count").toIntOrNull() ?: 0
                 "post" -> {
                     val id = parser.attr("id").toLongOrNull() ?: continue
@@ -42,7 +43,9 @@ object XmlParsers {
         val parser = newParser(input)
         val tags = ArrayList<Tag>()
         while (parser.next() != XmlPullParser.END_DOCUMENT) {
-            if (parser.eventType == XmlPullParser.START_TAG && parser.name == "tag") {
+            if (parser.eventType != XmlPullParser.START_TAG) continue
+            if (parser.name == "error" || parser.name == "response") parser.throwIfError()
+            if (parser.name == "tag") {
                 val id = parser.attr("id").toLongOrNull() ?: continue
                 tags += Tag(
                     id = id,
@@ -62,4 +65,17 @@ object XmlParsers {
         }
 
     private fun XmlPullParser.attr(name: String): String = getAttributeValue(null, name) ?: ""
+
+    /**
+     * Throws if the current element is an API error: `<error>text</error>`, or Gelbooru-style
+     * `<response success="false" reason="…"/>`. A `<response>` that isn't a failure is ignored.
+     */
+    private fun XmlPullParser.throwIfError() {
+        when (name) {
+            "error" -> throw Rule34ApiException.fromErrorText(nextText())
+            "response" -> if (attr("success").equals("false", ignoreCase = true)) {
+                throw Rule34ApiException.fromErrorText(attr("reason").ifEmpty { attr("message") })
+            }
+        }
+    }
 }

@@ -90,7 +90,18 @@ fun SettingsScreen(viewModel: SettingsViewModel = hiltViewModel()) {
         TagChips(userData.favoriteTags, onRemove = viewModel::removeFavorite)
 
         Section("API access")
-        Hint("rule34.xxx asks API clients for a user ID and API key. Get them from your account's Options page on the site.")
+        Hint(
+            "rule34.xxx only answers searches that include your user_id and api_key. To get them, log in on the site and open " +
+                "My Account → Options (rule34.xxx/index.php?page=account&s=options). There, find the API access credentials. " +
+                "You can paste the whole \"&api_key=…&user_id=…\" line into either field below.",
+        )
+        val hasCredentials = settings.userId.isNotBlank() && settings.apiKey.isNotBlank()
+        Text(
+            if (hasCredentials) "Status: key saved" else "Status: no key saved, so searches won't work",
+            style = MaterialTheme.typography.labelMedium,
+            color = if (hasCredentials) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+            modifier = Modifier.padding(vertical = 4.dp),
+        )
         CredentialsForm(settings.userId, settings.apiKey, viewModel::saveCredentials)
         Spacer(Modifier.height(32.dp))
     }
@@ -173,5 +184,12 @@ private fun CredentialsForm(userId: String, apiKey: String, onSave: (String, Str
         modifier = Modifier.fillMaxWidth(),
     )
     Spacer(Modifier.height(6.dp))
-    OutlinedButton(onClick = { onSave(id, key) }) { Text("Save") }
+    var saved by remember { mutableStateOf(false) }
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        OutlinedButton(onClick = {
+            onSave(id, key)
+            saved = true
+        }) { Text("Save") }
+        if (saved) Text("Saved.", style = MaterialTheme.typography.labelMedium)
+    }
 }

@@ -2,13 +2,16 @@ package com.doom34.app.ui.search
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.doom34.app.data.api.CredentialsHolder
 import com.doom34.app.data.repo.PostRepository
 import com.doom34.app.data.repo.UserDataRepository
 import com.doom34.app.ui.browse.BrowseSession
 import com.doom34.app.ui.browse.BrowseSessionStore
 import com.doom34.app.ui.browse.BrowseSource
 import com.doom34.app.ui.browse.GridUiState
+import com.doom34.app.ui.browse.LoadError
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -22,6 +25,7 @@ class SearchViewModel @Inject constructor(
     private val posts: PostRepository,
     private val userData: UserDataRepository,
     private val sessions: BrowseSessionStore,
+    private val credentials: CredentialsHolder,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(GridUiState())
@@ -46,13 +50,21 @@ class SearchViewModel @Inject constructor(
 
     fun goToPage(page: Int) = load(_state.value.query, page)
 
+    fun retry() = load(_state.value.query, _state.value.page)
+
     private fun load(query: String, page: Int) {
         loadJob?.cancel()
-        _state.update { it.copy(query = query, loading = true, error = null) }
+        _state.update { it.copy(query = query, page = page, loading = true, error = null) }
         loadJob = viewModelScope.launch {
-            runCatching { posts.search(query, page) }
-                .onSuccess { result -> _state.update { it.copy(result = result, loading = false) } }
-                .onFailure { e -> _state.update { it.copy(loading = false, error = e.message ?: "Request failed") } }
+            try {
+                val result = posts.search(query, page)
+                _state.update { it.copy(result = result, loading = false) }
+            } catch (e: CancellationException) {
+                throw e // A newer load replaced this one. Leave its state alone.
+            } catch (e: Exception) {
+                val hasCredentials = credentials.userId.isNotBlank() && credentials.apiKey.isNotBlank()
+                _state.update { it.copy(loading = false, error = LoadError.from(e, hasCredentials)) }
+            }
         }
     }
 

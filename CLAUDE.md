@@ -72,6 +72,9 @@ Change it only through `UserDataRepository`, which uses a mutex and an atomic wr
 - New grid tabs (Feed and Random) should copy `SearchViewModel` and `SearchScreen`: TopBar/header + `MiniPageSelector`, `PostGrid` with
   `FullPageSelector` as the footer, and `BrowseSession` before opening scroll mode.
 - Page numbers are **0-based internally** and shown as `page + 1`.
+- **Errors:** the API sends errors with HTTP 200 as XML (`<error>Missing authentication…</error>`). `XmlParsers` turns these into
+  `Rule34ApiException`. ViewModels map any failure with `LoadError.from(e, hasCredentials)` and render it with
+  `ErrorPanel` (hint + Retry / Open Settings). Always rethrow `CancellationException` (don't use `runCatching` around loads).
 - The look is oldschool: use theme colours and shapes (`MaterialTheme.colorScheme.*`) and never hard-code colours outside `ui/theme`
   (except the black scroll-mode background). Labels and controls use the monospace typography styles.
 - Add dependencies only through `gradle/libs.versions.toml`.

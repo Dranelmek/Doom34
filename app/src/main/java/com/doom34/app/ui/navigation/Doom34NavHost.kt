@@ -32,6 +32,13 @@ fun Doom34NavHost() {
     val destination = backStackEntry?.destination
     val inScrollMode = destination?.hasRoute(ScrollRoute::class) == true
     val openScroll: (BrowseSource) -> Unit = { navController.navigate(ScrollRoute(it)) }
+    val openTab: (TopLevelTab) -> Unit = { tab ->
+        navController.navigate(tab.route) {
+            popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+            launchSingleTop = true
+            restoreState = true
+        }
+    }
 
     Scaffold(
         bottomBar = {
@@ -42,13 +49,7 @@ fun Doom34NavHost() {
                         val selected = destination?.hierarchy?.any { it.hasRoute(tab.route::class) } == true
                         NavigationBarItem(
                             selected = selected,
-                            onClick = {
-                                navController.navigate(tab.route) {
-                                    popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-                                    launchSingleTop = true
-                                    restoreState = true
-                                }
-                            },
+                            onClick = { openTab(tab) },
                             icon = { Icon(tab.icon, contentDescription = tab.label) },
                             alwaysShowLabel = false,
                             colors = NavigationBarItemDefaults.colors(
@@ -62,7 +63,12 @@ fun Doom34NavHost() {
     ) { padding ->
         Box(Modifier.padding(padding)) {
             NavHost(navController = navController, startDestination = SearchRoute) {
-                composable<SearchRoute> { SearchScreen(onOpenPost = { openScroll(BrowseSource.SEARCH) }) }
+                composable<SearchRoute> {
+                    SearchScreen(
+                        onOpenPost = { openScroll(BrowseSource.SEARCH) },
+                        onOpenSettings = { openTab(TopLevelTab.SETTINGS) },
+                    )
+                }
                 composable<FeedRoute> { FeedScreen() }
                 composable<RandomRoute> { RandomScreen() }
                 composable<SettingsRoute> { SettingsScreen() }

@@ -15,10 +15,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 
 /**
@@ -32,6 +34,7 @@ fun ClassicSearchBox(
     onQueryChange: (String) -> Unit,
     onSearch: () -> Unit,
     modifier: Modifier = Modifier,
+    footer: @Composable () -> Unit = {},
 ) {
     Column(
         modifier = modifier.fillMaxSize().padding(24.dp),
@@ -51,6 +54,21 @@ fun ClassicSearchBox(
         )
         Spacer(Modifier.height(8.dp))
         Button(onClick = onSearch) { Text("Search") }
+        Spacer(Modifier.height(16.dp))
+        footer()
+    }
+}
+
+/** Shown under the classic search box while no API key is saved. */
+@Composable
+fun CredentialsHint(onOpenSettings: () -> Unit) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(
+            "No API key set. rule34.xxx needs your user_id and api_key before searches work.",
+            style = MaterialTheme.typography.bodySmall,
+            textAlign = TextAlign.Center,
+        )
+        TextButton(onClick = onOpenSettings) { Text("Settings → API access") }
     }
 }
 

@@ -41,9 +41,9 @@ class BrowseSessionStore @Inject constructor() {
 /** UI state shared by every grid tab (Search / Feed / Random). */
 data class GridUiState(
     val query: String = "",
+    /** The page requested most recently (0-based). It's kept even if loading fails, so Retry reloads the same page. */
+    val page: Int = 0,
     val result: PageResult? = null,
     val loading: Boolean = false,
-    val error: String? = null,
-) {
-    val page: Int get() = result?.page ?: 0
-}
+    val error: LoadError? = null,
+)
