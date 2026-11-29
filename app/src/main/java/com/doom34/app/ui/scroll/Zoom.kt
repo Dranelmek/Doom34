@@ -1,6 +1,14 @@
 package com.doom34.app.ui.scroll
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.ui.geometry.lerp
+import androidx.compose.ui.util.lerp
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculateCentroid
 import androidx.compose.foundation.gestures.calculatePan
@@ -61,6 +69,7 @@ class ZoomState {
     val isZoomed: Boolean get() = scale > 1.01f
 
     fun reset() {
+        animation?.cancel()
         scale = 1f
         offset = Offset.Zero
     }
@@ -71,9 +80,37 @@ class ZoomState {
         offset = t.offset
     }
 
-    /** Double-tap: zoom in to [ZoomMath.DOUBLE_TAP_SCALE] at [tap], or back out if already zoomed. */
-    fun toggleAt(tap: Offset, size: IntSize) {
-        if (isZoomed) reset() else apply(tap, Offset.Zero, ZoomMath.DOUBLE_TAP_SCALE / scale, size)
+    private var animation: Job? = null
+
+    /** Stops a running double-tap animation (a new pinch takes over from wherever it is). */
+    fun stopAnimation() {
+        animation?.cancel()
+    }
+
+    /**
+     * Double-tap: smoothly zoom in to [ZoomMath.DOUBLE_TAP_SCALE] at [tap], or, if already zoomed, all the way back out.
+     * Both scale and offset are interpolated in a straight line, which stays within the pan limits the whole way, because
+     * the limit grows and shrinks linearly with the scale too.
+     */
+    fun toggleAt(tap: Offset, size: IntSize, scope: CoroutineScope) {
+        val target = if (isZoomed) {
+            ZoomMath.Transform(1f, Offset.Zero)
+        } else {
+            ZoomMath.apply(ZoomMath.Transform(scale, offset), tap, Offset.Zero, ZoomMath.DOUBLE_TAP_SCALE / scale, size)
+        }
+        val startScale = scale
+        val startOffset = offset
+        animation?.cancel()
+        animation = scope.launch {
+            animate(0f, 1f, animationSpec = tween(DOUBLE_TAP_ANIMATION_MS, easing = FastOutSlowInEasing)) { f, _ ->
+                scale = lerp(startScale, target.scale, f)
+                offset = lerp(startOffset, target.offset, f)
+            }
+        }
+    }
+
+    private companion object {
+        const val DOUBLE_TAP_ANIMATION_MS = 250
     }
 }
 
@@ -81,27 +118,42 @@ class ZoomState {
 fun rememberZoomState(): ZoomState = remember { ZoomState() }
 
 /**
- * Pinch-to-zoom that leaves scrolling alone. Only gestures with two or more fingers, or any gesture while zoomed in, are
- * taken over (consumed). One-finger drags at normal size reach the parent scroll or pager untouched, so swiping between
- * posts still works. Double-tap is handled by the caller (see [ZoomState.toggleAt]).
+ * Pinch-to-zoom that leaves scrolling and taps alone:
+ * - Two or more fingers: zoom and pan right away.
+ * - One finger while zoomed in: pan, but only once it has moved past the touch slop. Until then nothing is consumed, so
+ *   a (double) tap still reaches the caller's tap detector. Consuming those tiny movements would cancel the tap, which
+ *   is why double-tap used to be unable to zoom back out.
+ * - One finger at normal size: never consumed, so the parent scroll or pager gets it, and swiping between posts works.
+ * Double-tap is handled by the caller (see [ZoomState.toggleAt]).
  */
 fun Modifier.pinchToZoom(state: ZoomState): Modifier = this
     .pointerInput(state) {
         awaitEachGesture {
             awaitFirstDown(requireUnconsumed = false)
+            var transforming = false
+            var travel = Offset.Zero
             do {
                 val event = awaitPointerEvent()
                 val fingers = event.changes.count { it.pressed }
                 if (fingers >= 2 || state.isZoomed) {
-                    val centroid = event.calculateCentroid(useCurrent = true)
-                    if (centroid != Offset.Unspecified) {
-                        state.apply(centroid, event.calculatePan(), event.calculateZoom(), size)
+                    val pan = event.calculatePan()
+                    if (!transforming) {
+                        travel += pan
+                        transforming = fingers >= 2 || travel.getDistance() > viewConfiguration.touchSlop
+                        if (transforming) state.stopAnimation()
                     }
-                    event.changes.forEach { if (it.positionChanged()) it.consume() }
+                    if (transforming) {
+                        val centroid = event.calculateCentroid(useCurrent = true)
+                        if (centroid != Offset.Unspecified) {
+                            state.apply(centroid, pan, event.calculateZoom(), size)
+                        }
+                        event.changes.forEach { if (it.positionChanged()) it.consume() }
+                    }
                 }
             } while (event.changes.any { it.pressed })
-            // Pinched back to (almost) normal size: snap back exactly.
-            if (state.scale < 1.05f) state.reset()
+            // Pinched back to (almost) normal size: snap back exactly. Only after a real pinch or pan, never after a tap,
+            // or this would cut off a double-tap zoom animation that has just started.
+            if (transforming && state.scale < 1.05f) state.reset()
         }
     }
     .graphicsLayer {

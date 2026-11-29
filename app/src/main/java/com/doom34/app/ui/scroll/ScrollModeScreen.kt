@@ -46,6 +46,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -261,6 +262,7 @@ private fun PostMedia(
         // The video player handles its own touches, so long-press and zoom don't reach here. Use the ⋮ button for the menu.
         VideoPlayer(url = post.fileUrl, play = play, modifier = modifier)
     } else {
+        val scope = rememberCoroutineScope() // runs the double-tap zoom animation
         AsyncImage(
             model = post.displayUrl,
             contentDescription = null,
@@ -271,7 +273,7 @@ private fun PostMedia(
                 .pointerInput(post.id, zoom) {
                     detectTapGestures(
                         onLongPress = { onLongPress() },
-                        onDoubleTap = { position -> zoom.toggleAt(position, size) },
+                        onDoubleTap = { position -> zoom.toggleAt(position, size, scope) },
                     )
                 },
         )
