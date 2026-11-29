@@ -2,7 +2,8 @@ package com.doom34.app.ui.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -35,11 +36,13 @@ import com.doom34.app.data.model.Post
  * The grid shared by Search, Feed and Random. Thumbnails are square crops of `preview_url`.
  * Videos get a ▶ badge and GIFs a "GIF" badge. [footer] spans the full width below the last row (the FullPageSelector).
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun PostGrid(
     posts: List<Post>,
     columns: Int,
     onPostClick: (index: Int) -> Unit,
+    onPostLongClick: (index: Int) -> Unit,
     modifier: Modifier = Modifier,
     state: LazyGridState = rememberLazyGridState(),
     footer: (@Composable () -> Unit)? = null,
@@ -59,7 +62,10 @@ fun PostGrid(
                     .aspectRatio(1f)
                     .background(MaterialTheme.colorScheme.surfaceVariant)
                     .border(1.dp, MaterialTheme.colorScheme.outline)
-                    .clickable { onPostClick(index) },
+                    .combinedClickable(
+                        onClick = { onPostClick(index) },
+                        onLongClick = { onPostLongClick(index) },
+                    ),
             ) {
                 AsyncImage(
                     model = post.previewUrl,

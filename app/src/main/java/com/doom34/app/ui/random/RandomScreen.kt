@@ -26,6 +26,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.doom34.app.ui.actions.PostActionsSheet
+import com.doom34.app.ui.actions.PostActionsViewModel
 import com.doom34.app.ui.browse.GridUiState
 import com.doom34.app.ui.components.GridMiniPageSelector
 import com.doom34.app.ui.components.PagedGridContent
@@ -35,7 +37,9 @@ import com.doom34.app.ui.components.PagedGridContent
 fun RandomScreen(
     onOpenPost: () -> Unit,
     onOpenSettings: () -> Unit,
+    onOpenSearch: () -> Unit,
     viewModel: RandomViewModel = hiltViewModel(),
+    actions: PostActionsViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val fromFavorites by viewModel.fromFavorites.collectAsStateWithLifecycle()
@@ -50,6 +54,7 @@ fun RandomScreen(
                 viewModel.openPost(index)
                 onOpenPost()
             },
+            onPostLongClick = actions::open,
             onRetry = viewModel::retry,
             onOpenSettings = onOpenSettings,
             emptyText = "No posts for this tag. Pull down or roll again with 🎲.",
@@ -65,6 +70,7 @@ fun RandomScreen(
             )
         }
     }
+    PostActionsSheet(actions, onOpenSearch)
 }
 
 @Composable

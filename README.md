@@ -37,6 +37,16 @@ The app has an Instagram-style bottom bar with four icon tabs:
 - At the **bottom** of an image, swiping up again moves to the **next** post in the collection you came from (the search results, feed or random tag). At the **top**, swiping down moves to the **previous** post.
 - Past the end of a page, the next page of the same query loads, so browsing doesn't stop.
 - **Infinite scroll** (Settings → Scroll mode): images flow into each other as one continuous strip, with a thin border between them.
+- **Show tags** (Settings → Scroll mode, only when infinite scroll is off): the post's tags are listed below the image. Tap one to search it.
+
+### ✋ Long-press menu
+Long-press any post in a grid or in scroll mode (or tap **⋮** in scroll mode, which also works on videos):
+- **Favorite:** saves the post to **Feed → Favorites**.
+- **Show taglist:** tap a tag to search it.
+- **Search artist:** opens a search for the post's artist.
+- **Copy image:** copies the image to the clipboard, to paste into other apps.
+- **Download:** saves the original to `Pictures/Doom34`.
+- **View in browser:** opens the post on rule34.xxx.
 - Video posts play inline.
 
 ### ⭐ Feed mode
@@ -110,6 +120,8 @@ Every push to `main` builds a debug APK, which you can download from the **Actio
 - [x] Feed tab (weighted 1–3 tag queries, pull to refresh, auto-retry for empty mixes)
 - [x] Random tab (random tag, favorites star, from-favorites toggle)
 - [x] Blocked tags (Settings), applied everywhere. Pull to re-roll on Random
+- [x] Long-press post menu (favorite, taglist, search artist, copy, download, view in browser), Feed → Favorites
+- [x] Tags below images in scroll mode ("Show tags" setting)
 - [ ] Scroll mode: pinch-to-zoom
 - [ ] Tag autocomplete in search
 - [ ] Return to the grid at the page you scrolled to

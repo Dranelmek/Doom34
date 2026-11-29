@@ -34,6 +34,7 @@ class SettingsViewModel @Inject constructor(
     fun setDarkMode(value: Boolean) = launch { settingsRepo.setDarkMode(value) }
     fun setGridColumns(value: Int) = launch { settingsRepo.setGridColumns(value) }
     fun setInfiniteScroll(value: Boolean) = launch { settingsRepo.setInfiniteScroll(value) }
+    fun setShowTagsInScroll(value: Boolean) = launch { settingsRepo.setShowTagsInScroll(value) }
 
     /**
      * Accepts plain values or the whole `&api_key=…&user_id=…` line pasted into either field.

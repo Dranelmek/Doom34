@@ -23,7 +23,8 @@ app/src/main/java/com/doom34/app/
 │  ├─ api/   Rule34Api (Retrofit, returns ResponseBody), XmlParsers (XmlPullParser),
 │  │         AuthInterceptor + CredentialsHolder (appends user_id/api_key to api.rule34.xxx only)
 │  ├─ model/ Post, Tag, PageResult (0-based page, totalPages, hasNext/hasPrevious)
-│  ├─ repo/  PostRepository.search(tags, page), TagRepository (autocomplete, randomTag),
+│  ├─ repo/  PostRepository.search(tags, page), TagRepository (autocomplete, randomTag, artistTags),
+│  │         MediaRepository (copy image to clipboard via FileProvider, DownloadManager → Pictures/Doom34), TagFilter,
 │  │         SettingsRepository (DataStore → AppSettings), UserDataRepository (JSON file → UserData)
 │  └─ feed/  FeedQueryGenerator: pure, weighted 1–3 tag query, overrides used 90% of the time
 ├─ di/       NetworkModule (OkHttp, Retrofit), DataModule (Json, @ApplicationScope CoroutineScope)
@@ -36,7 +37,10 @@ app/src/main/java/com/doom34/app/
    ├─ browse/      PagedGridViewModel (base for grid tabs), BrowseSession + BrowseSessionStore (grid → scroll mode),
    │               GridUiState, LoadError
    ├─ search/      SearchScreen + SearchViewModel (query from the text field)
-   ├─ feed/        FeedScreen + FeedViewModel (query from FeedQueryGenerator, pull to refresh, retries empty mixes)
+   ├─ actions/     PostActionsViewModel + PostActionsSheet: long-press bottom sheet (favorite post, tag list, search artist,
+   │               copy image, download, view in browser). Every post-showing screen hosts one and calls `actions.open(post)`
+   ├─ feed/        FeedScreen (Feed | Favorites switch), FeedViewModel (FeedQueryGenerator, pull to refresh, retries empty
+   │               mixes), FavoritesViewModel (saved posts, paged locally, no API)
    ├─ random/      RandomScreen + RandomViewModel (query = random tag or favorite, ☆ toggle, from-favorites switch)
    ├─ scroll/      ScrollModeScreen (VerticalPager or LazyColumn, immersive, preloading), ScrollModeViewModel
    │               (loads pages in both directions, dedupes by post id, records opened tags), VideoPlayer (Media3)
@@ -53,6 +57,10 @@ app/src/main/java/com/doom34/app/
 - **Learning:** `UserDataRepository.recordSearch(tags)` runs on submit. `recordPostOpened(tags)` runs when a post is shown in scroll mode.
   Weights decay ×0.99 on every write, are capped at 500 tags, and skip metadata tags (`IGNORED_TAGS`).
 - **Credentials:** `SettingsRepository` keeps `CredentialsHolder` in sync, and `AuthInterceptor` reads it on every request.
+- **Search from anywhere:** `SearchRequests.request(query)` (a singleton StateFlow), then navigate to the Search tab.
+  `SearchViewModel` consumes it. From scroll mode, pop scroll mode first, then `openTab(SEARCH)` (see Doom34NavHost).
+- **Artist lookup:** `TagRepository.artistTags` calls `…&json=1&fields=tag_info&id=` and `TagInfoParser` reads it leniently.
+  The response format is **not yet verified** against the live API. If it returns null, the sheet falls back to the tag list.
 - **Blocked tags:** applied only in `PostRepository.search` via `TagFilter`: up to 15 `-tag` exclusions in the query (the API's
   per-query tag limit isn't documented), plus client-side removal of any post that still has a blocked tag. `FeedQueryGenerator` and
   `RandomViewModel` also skip blocked tags. Callers always pass the user's *original* query, never one with exclusions added.
@@ -75,7 +83,9 @@ app/src/main/java/com/doom34/app/
   "tagWeights": { "frieren": 4.7, "elf": 1.9 },
   "overrideTags": ["sfw", "frieren", "neko"],
   "favoriteTags": ["neko"],
-  "blockedTags": ["gore"] }
+  "blockedTags": ["gore"],
+  "favoritePosts": [{ "id": 123, "previewUrl": "…", "sampleUrl": "…", "fileUrl": "…", "width": 1, "height": 1,
+                      "tags": ["…"], "score": 0, "rating": "e" }] }
 ```
 Change it only through `UserDataRepository`, which uses a mutex and an atomic write. For a breaking change, bump `version` and migrate on load.
 
@@ -95,10 +105,11 @@ Change it only through `UserDataRepository`, which uses a mutex and an atomic wr
   If the source art changes, regenerate every `mipmap-*` density and `app/src/main/ic_launcher-playstore.png`.
 
 ## Status / next steps (keep this updated)
-Done: all four tabs (Search, Feed, Random, Settings), scroll mode (pager and infinite, cross-page loading, video,
-immersive, preloading), API error handling with hints, credential pasting, and unit tests for the feed generator, errors and credentials.
+**v1 feature-complete.** Done: all four tabs (Search, Feed + Favorites, Random, Settings), scroll mode (pager and infinite,
+cross-page loading, video, immersive, preloading, tags below media), the long-press post menu, blocked tags, API error handling
+with hints, credential pasting, and unit tests (feed generator, errors/credentials, tag filter, tag_info parser).
 
-Not yet verified on a device: edge-swipe feel in the pager, video playback from the CDN (ExoPlayer uses its own HTTP stack,
+Not yet verified on a device: "Search artist" (the tag_info format), copy and download on Android 8–9, video playback from the CDN (ExoPlayer uses its own HTTP stack,
 not the shared OkHttp client), and how good `TagRepository.randomTag()` is (its `TAG_PAGES` value is still a guess).
 
 Next, in priority order:

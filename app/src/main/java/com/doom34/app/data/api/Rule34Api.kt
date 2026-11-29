@@ -22,6 +22,10 @@ interface Rule34Api {
         @Query("limit") limit: Int = PAGE_SIZE,
     ): ResponseBody
 
+    /** One post as JSON with `tag_info` (each tag's type), used to find the artist. The format isn't documented: see TagRepository.artistTags. */
+    @GET("index.php?page=dapi&s=post&q=index&json=1&fields=tag_info")
+    suspend fun postWithTagInfo(@Query("id") id: Long): ResponseBody
+
     @GET("index.php?page=dapi&s=tag&q=index")
     suspend fun tags(
         @Query("pid") page: Int,

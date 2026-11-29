@@ -18,6 +18,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.doom34.app.data.model.Post
 import com.doom34.app.ui.LocalAppSettings
 import com.doom34.app.ui.browse.GridUiState
 
@@ -30,6 +31,7 @@ fun PagedGridContent(
     state: GridUiState,
     onPageSelected: (Int) -> Unit,
     onPostClick: (Int) -> Unit,
+    onPostLongClick: (Post) -> Unit,
     onRetry: () -> Unit,
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
@@ -73,6 +75,7 @@ fun PagedGridContent(
                     columns = columns,
                     state = gridState,
                     onPostClick = onPostClick,
+                    onPostLongClick = { index -> result.posts.getOrNull(index)?.let(onPostLongClick) },
                     footer = {
                         FullPageSelector(
                             page = result.page,

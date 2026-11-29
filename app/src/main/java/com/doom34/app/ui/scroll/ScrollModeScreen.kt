@@ -4,12 +4,20 @@ import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -22,6 +30,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -38,6 +47,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
@@ -52,6 +62,8 @@ import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import com.doom34.app.data.model.Post
 import com.doom34.app.ui.LocalAppSettings
+import com.doom34.app.ui.actions.PostActionsSheet
+import com.doom34.app.ui.actions.PostActionsViewModel
 import kotlinx.coroutines.flow.distinctUntilChanged
 
 /**
@@ -59,13 +71,19 @@ import kotlinx.coroutines.flow.distinctUntilChanged
  *
  * - **Default (pager):** one post per page. When you reach the bottom of a tall image, swiping further moves to
  *   the next post, and swiping down at the top moves to the previous one. This comes from Pager's nested scrolling:
- *   the image's own scroll consumes the drag first, and whatever is left over moves the pager.
+ *   the page's own scroll consumes the drag first, and whatever is left over moves the pager. With "Show tags" on,
+ *   the tags sit below the media, inside the page's scroll.
  * - **Infinite scroll (setting):** one continuous column of posts with a thin divider between them.
  *
- * Both load the next or previous API page near either end (see ScrollModeViewModel).
+ * Long-press the media, or tap ⋮, for the post menu (PostActionsSheet). Tapping a tag searches it in the Search tab.
  */
 @Composable
-fun ScrollModeScreen(onBack: () -> Unit, viewModel: ScrollModeViewModel = hiltViewModel()) {
+fun ScrollModeScreen(
+    onBack: () -> Unit,
+    onOpenSearch: () -> Unit,
+    viewModel: ScrollModeViewModel = hiltViewModel(),
+    actions: PostActionsViewModel = hiltViewModel(),
+) {
     if (!viewModel.hasSession) {
         LaunchedEffect(Unit) { onBack() }
         return
@@ -76,21 +94,40 @@ fun ScrollModeScreen(onBack: () -> Unit, viewModel: ScrollModeViewModel = hiltVi
         return
     }
     HideSystemBars()
+    val settings = LocalAppSettings.current
 
     Box(Modifier.fillMaxSize().background(Color.Black)) {
-        val currentIndex = if (LocalAppSettings.current.infiniteScroll) {
-            InfiniteViewer(state, viewModel::onCurrentIndexChanged)
+        val currentIndex = if (settings.infiniteScroll) {
+            InfiniteViewer(state, viewModel::onCurrentIndexChanged, onLongPress = actions::open)
         } else {
-            PagedViewer(state, viewModel::onCurrentIndexChanged)
+            PagedViewer(
+                state = state,
+                showTags = settings.showTagsInScroll,
+                onCurrent = viewModel::onCurrentIndexChanged,
+                onLongPress = actions::open,
+                onTag = actions::searchTag,
+            )
         }
         PreloadAhead(state.items.map { it.post }, currentIndex)
-        TopOverlay(state, currentIndex, onBack)
+        TopOverlay(
+            state = state,
+            currentIndex = currentIndex,
+            onBack = onBack,
+            onMenu = { state.items.getOrNull(currentIndex)?.let { actions.open(it.post) } },
+        )
     }
+    PostActionsSheet(actions, onOpenSearch)
 }
 
 /** Returns the index of the current post. */
 @Composable
-private fun PagedViewer(state: ScrollUiState, onCurrent: (Int) -> Unit): Int {
+private fun PagedViewer(
+    state: ScrollUiState,
+    showTags: Boolean,
+    onCurrent: (Int) -> Unit,
+    onLongPress: (Post) -> Unit,
+    onTag: (String) -> Unit,
+): Int {
     val pagerState = rememberPagerState(initialPage = state.startIndex) { state.items.size }
     LaunchedEffect(pagerState) {
         snapshotFlow { pagerState.settledPage }.distinctUntilChanged().collect(onCurrent)
@@ -101,14 +138,21 @@ private fun PagedViewer(state: ScrollUiState, onCurrent: (Int) -> Unit): Int {
         beyondViewportPageCount = 1,
         modifier = Modifier.fillMaxSize(),
     ) { index ->
-        FullScreenPost(state.items[index].post, isCurrent = pagerState.settledPage == index)
+        val post = state.items[index].post
+        FullScreenPost(
+            post = post,
+            isCurrent = pagerState.settledPage == index,
+            showTags = showTags,
+            onLongPress = { onLongPress(post) },
+            onTag = onTag,
+        )
     }
     return pagerState.settledPage
 }
 
 /** Returns the index of the current post (the topmost one visible). */
 @Composable
-private fun InfiniteViewer(state: ScrollUiState, onCurrent: (Int) -> Unit): Int {
+private fun InfiniteViewer(state: ScrollUiState, onCurrent: (Int) -> Unit, onLongPress: (Post) -> Unit): Int {
     val listState = rememberLazyListState(initialFirstVisibleItemIndex = state.startIndex)
     val current by remember { derivedStateOf { listState.firstVisibleItemIndex } }
     LaunchedEffect(listState) {
@@ -120,6 +164,7 @@ private fun InfiniteViewer(state: ScrollUiState, onCurrent: (Int) -> Unit): Int 
                 PostMedia(
                     post = item.post,
                     play = state.items.getOrNull(current)?.post?.id == item.post.id,
+                    onLongPress = { onLongPress(item.post) },
                     modifier = Modifier.fillMaxWidth().aspectRatio(item.post.widthOverHeight),
                 )
                 HorizontalDivider(thickness = 3.dp, color = MaterialTheme.colorScheme.outline)
@@ -132,35 +177,73 @@ private fun InfiniteViewer(state: ScrollUiState, onCurrent: (Int) -> Unit): Int 
     return current
 }
 
-/** One post filling the pager page: centered if it fits, otherwise scrollable at full width. */
+/**
+ * One post filling a pager page. Short media is centered on screen. Tall media scrolls at full width.
+ * With [showTags], the tags follow below the media (scroll down to reach them, then keep going to the next post).
+ */
 @Composable
-private fun FullScreenPost(post: Post, isCurrent: Boolean) {
+private fun FullScreenPost(
+    post: Post,
+    isCurrent: Boolean,
+    showTags: Boolean,
+    onLongPress: () -> Unit,
+    onTag: (String) -> Unit,
+) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val mediaHeight = maxWidth / post.widthOverHeight
+        val screenHeight = maxHeight
+        val fitsOnScreen = post.isVideo || maxWidth / post.widthOverHeight <= maxHeight
         val mediaModifier = Modifier.fillMaxWidth().aspectRatio(post.widthOverHeight)
-        if (post.isVideo || mediaHeight <= maxHeight) {
+        if (fitsOnScreen && !showTags) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                PostMedia(post, play = isCurrent, modifier = mediaModifier)
+                PostMedia(post, play = isCurrent, onLongPress = onLongPress, modifier = mediaModifier)
             }
         } else {
-            Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-                PostMedia(post, play = isCurrent, modifier = mediaModifier)
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                // At least one screen tall, so short media stays centered and the tags start below the fold.
+                Box(Modifier.fillMaxWidth().heightIn(min = screenHeight), contentAlignment = Alignment.Center) {
+                    PostMedia(post, play = isCurrent, onLongPress = onLongPress, modifier = mediaModifier)
+                }
+                if (showTags) PostTags(post.tags, onTag)
             }
         }
     }
 }
 
 @Composable
-private fun PostMedia(post: Post, play: Boolean, modifier: Modifier) {
+private fun PostMedia(post: Post, play: Boolean, onLongPress: () -> Unit, modifier: Modifier) {
     if (post.isVideo) {
+        // The video player handles its own touches, so long-press doesn't reach here. Use the ⋮ button instead.
         VideoPlayer(url = post.fileUrl, play = play, modifier = modifier)
     } else {
         AsyncImage(
             model = post.displayUrl,
             contentDescription = null,
             contentScale = ContentScale.Fit,
-            modifier = modifier,
+            modifier = modifier.pointerInput(post.id) { detectTapGestures(onLongPress = { onLongPress() }) },
         )
+    }
+}
+
+/** The post's tags as small boxes. Tapping one searches it. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun PostTags(tags: List<String>, onTag: (String) -> Unit) {
+    FlowRow(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        tags.forEach { tag ->
+            Text(
+                tag,
+                color = Color.White,
+                style = MaterialTheme.typography.labelMedium,
+                modifier = Modifier
+                    .border(1.dp, Color.White.copy(alpha = 0.35f), MaterialTheme.shapes.small)
+                    .clickable { onTag(tag) }
+                    .padding(horizontal = 8.dp, vertical = 5.dp),
+            )
+        }
     }
 }
 
@@ -172,26 +255,25 @@ private fun LoadingRow() {
 }
 
 @Composable
-private fun TopOverlay(state: ScrollUiState, currentIndex: Int, onBack: () -> Unit) {
+private fun TopOverlay(state: ScrollUiState, currentIndex: Int, onBack: () -> Unit, onMenu: () -> Unit) {
     val item = state.items.getOrNull(currentIndex)
-    Box(Modifier.fillMaxWidth().statusBarsPadding()) {
-        IconButton(
-            onClick = onBack,
-            modifier = Modifier.padding(4.dp).background(Color.Black.copy(alpha = 0.45f), MaterialTheme.shapes.small),
-        ) {
+    val scrim = Modifier.background(Color.Black.copy(alpha = 0.45f), MaterialTheme.shapes.small)
+    Box(Modifier.fillMaxWidth().statusBarsPadding().padding(4.dp)) {
+        IconButton(onClick = onBack, modifier = scrim) {
             Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = Color.White)
         }
-        if (item != null && state.totalPages > 0) {
-            Text(
-                "page ${item.page + 1}/${state.totalPages}",
-                color = Color.White,
-                style = MaterialTheme.typography.labelMedium,
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(12.dp)
-                    .background(Color.Black.copy(alpha = 0.45f))
-                    .padding(horizontal = 6.dp, vertical = 2.dp),
-            )
+        Row(Modifier.align(Alignment.TopEnd), verticalAlignment = Alignment.CenterVertically) {
+            if (item != null && state.totalPages > 1) {
+                Text(
+                    "page ${item.page + 1}/${state.totalPages}",
+                    color = Color.White,
+                    style = MaterialTheme.typography.labelMedium,
+                    modifier = scrim.padding(horizontal = 6.dp, vertical = 2.dp),
+                )
+            }
+            IconButton(onClick = onMenu, modifier = Modifier.padding(start = 6.dp).then(scrim)) {
+                Icon(Icons.Filled.MoreVert, contentDescription = "Post menu", tint = Color.White)
+            }
         }
     }
 }

@@ -1,6 +1,7 @@
 package com.doom34.app.data.repo
 
 import android.content.Context
+import com.doom34.app.data.model.Post
 import com.doom34.app.di.ApplicationScope
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CompletableDeferred
@@ -78,6 +79,12 @@ class UserDataRepository @Inject constructor(
     suspend fun toggleFavorite(tag: String) = update { d ->
         val favs = if (tag in d.favoriteTags) d.favoriteTags - tag else d.favoriteTags + tag
         d.copy(favoriteTags = favs)
+    }
+
+    /** Adds the post to favorites (at the top), or removes it if it's already there. */
+    suspend fun toggleFavoritePost(post: Post) = update { d ->
+        val without = d.favoritePosts.filterNot { it.id == post.id }
+        d.copy(favoritePosts = if (without.size == d.favoritePosts.size) listOf(post) + d.favoritePosts else without)
     }
 
     suspend fun setBlockedTags(tags: List<String>) =

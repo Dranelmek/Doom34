@@ -28,6 +28,8 @@ data class AppSettings(
     val gridColumns: Int = 2,
     /** Scroll mode: images flow into each other in one continuous list. */
     val infiniteScroll: Boolean = false,
+    /** Scroll mode (pager only): list the post's tags below the image, and tapping one searches it. */
+    val showTagsInScroll: Boolean = true,
     val userId: String = "",
     val apiKey: String = "",
 )
@@ -45,6 +47,7 @@ class SettingsRepository @Inject constructor(
             darkMode = p[DARK_MODE] ?: false,
             gridColumns = (p[GRID_COLUMNS] ?: 2).coerceIn(MIN_COLUMNS, MAX_COLUMNS),
             infiniteScroll = p[INFINITE_SCROLL] ?: false,
+            showTagsInScroll = p[SHOW_TAGS] ?: true,
             userId = p[USER_ID] ?: "",
             apiKey = p[API_KEY] ?: "",
         )
@@ -63,6 +66,7 @@ class SettingsRepository @Inject constructor(
     suspend fun setDarkMode(value: Boolean) = store.edit { it[DARK_MODE] = value }
     suspend fun setGridColumns(value: Int) = store.edit { it[GRID_COLUMNS] = value.coerceIn(MIN_COLUMNS, MAX_COLUMNS) }
     suspend fun setInfiniteScroll(value: Boolean) = store.edit { it[INFINITE_SCROLL] = value }
+    suspend fun setShowTagsInScroll(value: Boolean) = store.edit { it[SHOW_TAGS] = value }
     suspend fun setCredentials(userId: String, apiKey: String) = store.edit {
         it[USER_ID] = userId.trim()
         it[API_KEY] = apiKey.trim()
@@ -74,6 +78,7 @@ class SettingsRepository @Inject constructor(
         private val DARK_MODE = booleanPreferencesKey("dark_mode")
         private val GRID_COLUMNS = intPreferencesKey("grid_columns")
         private val INFINITE_SCROLL = booleanPreferencesKey("infinite_scroll")
+        private val SHOW_TAGS = booleanPreferencesKey("show_tags_in_scroll")
         private val USER_ID = stringPreferencesKey("user_id")
         private val API_KEY = stringPreferencesKey("api_key")
     }

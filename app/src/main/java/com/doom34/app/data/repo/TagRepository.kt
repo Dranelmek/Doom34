@@ -1,7 +1,10 @@
 package com.doom34.app.data.repo
 
 import com.doom34.app.data.api.Rule34Api
+import com.doom34.app.data.api.TagInfoParser
 import com.doom34.app.data.api.XmlParsers
+import com.doom34.app.data.model.Post
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
@@ -23,6 +26,21 @@ class TagRepository @Inject constructor(
         val body = api.autocomplete(prefix.trim()).use { it.string() }
         runCatching { json.decodeFromString<List<AutocompleteItem>>(body).map { it.value } }
             .getOrDefault(emptyList())
+    }
+
+    /**
+     * The artist tag(s) of [post]. Returns an empty list if none are tagged, and null if the types couldn't be
+     * fetched or understood (the UI then lets the user pick from the tag list).
+     */
+    suspend fun artistTags(post: Post): List<String>? = withContext(Dispatchers.IO) {
+        val body = try {
+            api.postWithTagInfo(post.id).use { it.string() }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            return@withContext null
+        }
+        TagInfoParser.artistTags(body, json)
     }
 
     /**

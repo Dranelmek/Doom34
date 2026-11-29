@@ -11,25 +11,70 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.doom34.app.ui.actions.PostActionsSheet
+import com.doom34.app.ui.actions.PostActionsViewModel
 import com.doom34.app.ui.components.GridMiniPageSelector
 import com.doom34.app.ui.components.PagedGridContent
 
+/** The ⭐ tab: the generated Feed, or your saved Favorites (switch at the top). */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FeedScreen(
     onOpenPost: () -> Unit,
+    onOpenFavorite: () -> Unit,
     onOpenSettings: () -> Unit,
-    viewModel: FeedViewModel = hiltViewModel(),
+    onOpenSearch: () -> Unit,
+    actions: PostActionsViewModel = hiltViewModel(),
+    favoritesViewModel: FavoritesViewModel = hiltViewModel(),
+) {
+    var showFavorites by rememberSaveable { mutableStateOf(false) }
+    val favoriteCount by favoritesViewModel.count.collectAsStateWithLifecycle()
+
+    Column(Modifier.fillMaxSize()) {
+        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 4.dp)) {
+            SegmentedButton(
+                selected = !showFavorites,
+                onClick = { showFavorites = false },
+                shape = SegmentedButtonDefaults.itemShape(0, 2),
+            ) { Text("Feed") }
+            SegmentedButton(
+                selected = showFavorites,
+                onClick = { showFavorites = true },
+                shape = SegmentedButtonDefaults.itemShape(1, 2),
+            ) { Text("Favorites ($favoriteCount)") }
+        }
+        if (showFavorites) {
+            FavoritesContent(favoritesViewModel, actions, onOpenFavorite, onOpenSettings)
+        } else {
+            FeedContent(hiltViewModel(), actions, onOpenPost, onOpenSettings)
+        }
+    }
+    PostActionsSheet(actions, onOpenSearch)
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun FeedContent(
+    viewModel: FeedViewModel,
+    actions: PostActionsViewModel,
+    onOpenPost: () -> Unit,
+    onOpenSettings: () -> Unit,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
 
@@ -42,11 +87,12 @@ fun FeedScreen(
                 viewModel.openPost(index)
                 onOpenPost()
             },
+            onPostLongClick = actions::open,
             onRetry = viewModel::retry,
             onOpenSettings = onOpenSettings,
             emptyText = "Nothing found for this mix of tags. Pull down or tap ↻ for a new one.",
         ) {
-            Column(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 4.dp)) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 2.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         text = when {
@@ -71,6 +117,33 @@ fun FeedScreen(
                     )
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun FavoritesContent(
+    viewModel: FavoritesViewModel,
+    actions: PostActionsViewModel,
+    onOpenPost: () -> Unit,
+    onOpenSettings: () -> Unit,
+) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    PagedGridContent(
+        state = state,
+        onPageSelected = viewModel::goToPage,
+        onPostClick = { index ->
+            viewModel.openPost(index)
+            onOpenPost()
+        },
+        onPostLongClick = actions::open,
+        onRetry = {},
+        onOpenSettings = onOpenSettings,
+        emptyText = "No favorite posts yet. Long-press a post and choose Favorite.",
+    ) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("saved posts", style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
+            GridMiniPageSelector(state, viewModel::goToPage)
         }
     }
 }

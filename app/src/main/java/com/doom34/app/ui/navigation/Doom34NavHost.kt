@@ -73,17 +73,29 @@ fun Doom34NavHost() {
                 composable<FeedRoute> {
                     FeedScreen(
                         onOpenPost = { openScroll(BrowseSource.FEED) },
+                        onOpenFavorite = { openScroll(BrowseSource.FAVORITES) },
                         onOpenSettings = { openTab(TopLevelTab.SETTINGS) },
+                        onOpenSearch = { openTab(TopLevelTab.SEARCH) },
                     )
                 }
                 composable<RandomRoute> {
                     RandomScreen(
                         onOpenPost = { openScroll(BrowseSource.RANDOM) },
                         onOpenSettings = { openTab(TopLevelTab.SETTINGS) },
+                        onOpenSearch = { openTab(TopLevelTab.SEARCH) },
                     )
                 }
                 composable<SettingsRoute> { SettingsScreen() }
-                composable<ScrollRoute> { ScrollModeScreen(onBack = { navController.popBackStack() }) }
+                composable<ScrollRoute> {
+                    ScrollModeScreen(
+                        onBack = { navController.popBackStack() },
+                        // Leave scroll mode first, so the tab it came from doesn't reopen in scroll mode later.
+                        onOpenSearch = {
+                            navController.popBackStack()
+                            openTab(TopLevelTab.SEARCH)
+                        },
+                    )
+                }
             }
         }
     }

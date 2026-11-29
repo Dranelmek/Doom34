@@ -1,5 +1,6 @@
 package com.doom34.app.data.repo
 
+import com.doom34.app.data.model.Post
 import kotlinx.serialization.Serializable
 
 /**
@@ -19,6 +20,8 @@ data class UserData(
     val favoriteTags: List<String> = emptyList(),
     /** Settings → Blocked tags. Posts with these never show, and Feed and Random never pick them. */
     val blockedTags: List<String> = emptyList(),
+    /** Posts saved with "Favorite" in the long-press menu, most recent first. Shown in Feed → Favorites. */
+    val favoritePosts: List<Post> = emptyList(),
 )
 
 @Serializable

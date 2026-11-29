@@ -78,6 +78,16 @@ fun SettingsScreen(viewModel: SettingsViewModel = hiltViewModel()) {
         Section("Scroll mode")
         SwitchRow("Infinite scroll", settings.infiniteScroll, viewModel::setInfiniteScroll)
         Hint("Images flow into each other with a thin border, instead of snapping one at a time.")
+        SwitchRow(
+            "Show tags",
+            checked = settings.showTagsInScroll && !settings.infiniteScroll,
+            onChange = viewModel::setShowTagsInScroll,
+            enabled = !settings.infiniteScroll,
+        )
+        Hint(
+            if (settings.infiniteScroll) "Only available when infinite scroll is off."
+            else "Lists each post's tags below the image. Tap a tag to search it.",
+        )
 
         Section("Blocked tags")
         Hint(
@@ -141,10 +151,15 @@ private fun Hint(text: String) {
 }
 
 @Composable
-private fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+private fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit, enabled: Boolean = true) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-        Switch(checked = checked, onCheckedChange = onChange)
+        Text(
+            label,
+            style = MaterialTheme.typography.bodyLarge,
+            color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outline,
+            modifier = Modifier.weight(1f),
+        )
+        Switch(checked = checked, onCheckedChange = onChange, enabled = enabled)
     }
 }
 

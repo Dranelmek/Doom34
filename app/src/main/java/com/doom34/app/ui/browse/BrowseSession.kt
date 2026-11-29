@@ -7,7 +7,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /** Which tab opened scroll mode. Scroll mode cycles through that tab's posts. */
-enum class BrowseSource { SEARCH, FEED, RANDOM }
+enum class BrowseSource { SEARCH, FEED, RANDOM, FAVORITES }
 
 /**
  * The list of posts a user was looking at when they tapped one.
