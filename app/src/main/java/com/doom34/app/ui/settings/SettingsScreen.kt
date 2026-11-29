@@ -79,6 +79,14 @@ fun SettingsScreen(viewModel: SettingsViewModel = hiltViewModel()) {
         SwitchRow("Infinite scroll", settings.infiniteScroll, viewModel::setInfiniteScroll)
         Hint("Images flow into each other with a thin border, instead of snapping one at a time.")
 
+        Section("Blocked tags")
+        Hint(
+            "Posts with any of these tags never show up in Search, Feed, Random or scroll mode, and Feed and Random won't pick them. " +
+                "Tap a tag to unblock it. This applies from the next page you load.",
+        )
+        TagChips(userData.blockedTags, onRemove = viewModel::removeBlockedTag)
+        AddTagField(onAdd = viewModel::addBlockedTag, placeholder = "block tag")
+
         Section("Feed")
         Hint("Override tags are used for the feed 90% of the time. Leave the list empty to use what the app learned from your activity.")
         TagChips(userData.overrideTags, onRemove = viewModel::removeOverrideTag)
@@ -156,7 +164,7 @@ private fun TagChips(tags: List<String>, onRemove: (String) -> Unit) {
 }
 
 @Composable
-private fun AddTagField(onAdd: (String) -> Unit) {
+private fun AddTagField(onAdd: (String) -> Unit, placeholder: String = "add tag") {
     var text by remember { mutableStateOf("") }
     val submit = {
         onAdd(text)
@@ -167,7 +175,7 @@ private fun AddTagField(onAdd: (String) -> Unit) {
             value = text,
             onValueChange = { text = it },
             singleLine = true,
-            placeholder = { Text("add tag") },
+            placeholder = { Text(placeholder) },
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = { submit() }),
             modifier = Modifier.weight(1f),

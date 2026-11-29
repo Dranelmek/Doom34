@@ -53,6 +53,9 @@ app/src/main/java/com/doom34/app/
 - **Learning:** `UserDataRepository.recordSearch(tags)` runs on submit. `recordPostOpened(tags)` runs when a post is shown in scroll mode.
   Weights decay ×0.99 on every write, are capped at 500 tags, and skip metadata tags (`IGNORED_TAGS`).
 - **Credentials:** `SettingsRepository` keeps `CredentialsHolder` in sync, and `AuthInterceptor` reads it on every request.
+- **Blocked tags:** applied only in `PostRepository.search` via `TagFilter`: up to 15 `-tag` exclusions in the query (the API's
+  per-query tag limit isn't documented), plus client-side removal of any post that still has a blocked tag. `FeedQueryGenerator` and
+  `RandomViewModel` also skip blocked tags. Callers always pass the user's *original* query, never one with exclusions added.
 
 ## rule34.xxx API notes
 - Posts: `https://api.rule34.xxx/index.php?page=dapi&s=post&q=index&tags=…&pid=<0-based page>&limit=42`
@@ -71,7 +74,8 @@ app/src/main/java/com/doom34/app/
   "searchHistory": [{ "tags": ["frieren"], "timestamp": 1764400000000 }],
   "tagWeights": { "frieren": 4.7, "elf": 1.9 },
   "overrideTags": ["sfw", "frieren", "neko"],
-  "favoriteTags": ["neko"] }
+  "favoriteTags": ["neko"],
+  "blockedTags": ["gore"] }
 ```
 Change it only through `UserDataRepository`, which uses a mutex and an atomic write. For a breaking change, bump `version` and migrate on load.
 

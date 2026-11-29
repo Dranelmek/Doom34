@@ -56,6 +56,7 @@ The app has an Instagram-style bottom bar with four icon tabs:
 ### ⚙️ Settings
 - **Appearance:** dark mode, and grid columns (1–4).
 - **Scroll mode:** infinite scroll on or off.
+- **Blocked tags:** posts with these tags never appear anywhere, and Feed and Random never pick them.
 - **Feed:** override tags, and resetting the learned tags.
 - **Random:** manage favorites.
 - **API access:** your rule34.xxx `user_id` and `api_key`. The API asks clients to send these. You can get them from your account's *Options* page on the site.
@@ -108,6 +109,7 @@ Every push to `main` builds a debug APK, which you can download from the **Actio
 - [x] Scroll mode: inline video playback, immersive full screen, preloading the next images
 - [x] Feed tab (weighted 1–3 tag queries, pull to refresh, auto-retry for empty mixes)
 - [x] Random tab (random tag, favorites star, from-favorites toggle)
+- [x] Blocked tags (Settings), applied everywhere. Pull to re-roll on Random
 - [ ] Scroll mode: pinch-to-zoom
 - [ ] Tag autocomplete in search
 - [ ] Return to the grid at the page you scrolled to

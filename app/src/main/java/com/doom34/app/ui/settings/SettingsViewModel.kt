@@ -70,6 +70,12 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun removeOverrideTag(tag: String) = launch { userDataRepo.setOverrideTags(userData.value.overrideTags - tag) }
+
+    fun addBlockedTag(tag: String) = launch {
+        if (tag.isNotBlank()) userDataRepo.setBlockedTags(userData.value.blockedTags + tag)
+    }
+
+    fun removeBlockedTag(tag: String) = launch { userDataRepo.setBlockedTags(userData.value.blockedTags - tag) }
     fun removeFavorite(tag: String) = launch { userDataRepo.toggleFavorite(tag) }
     fun clearLearnedData() = launch { userDataRepo.clearLearnedData() }
 

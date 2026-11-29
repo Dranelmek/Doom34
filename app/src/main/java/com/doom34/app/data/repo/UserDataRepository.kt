@@ -80,6 +80,9 @@ class UserDataRepository @Inject constructor(
         d.copy(favoriteTags = favs)
     }
 
+    suspend fun setBlockedTags(tags: List<String>) =
+        update { it.copy(blockedTags = tags.map(TagFilter::normalize).filter(String::isNotEmpty).distinct()) }
+
     suspend fun clearLearnedData() = update { it.copy(searchHistory = emptyList(), tagWeights = emptyMap()) }
 
     private suspend fun update(transform: (UserData) -> UserData) {

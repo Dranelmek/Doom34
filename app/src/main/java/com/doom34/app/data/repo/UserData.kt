@@ -17,6 +17,8 @@ data class UserData(
     val overrideTags: List<String> = emptyList(),
     /** Random tab ☆ favorites. */
     val favoriteTags: List<String> = emptyList(),
+    /** Settings → Blocked tags. Posts with these never show, and Feed and Random never pick them. */
+    val blockedTags: List<String> = emptyList(),
 )
 
 @Serializable

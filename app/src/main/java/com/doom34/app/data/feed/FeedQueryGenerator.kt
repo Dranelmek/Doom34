@@ -11,6 +11,7 @@ import kotlin.random.Random
  * 2. Otherwise sample from learned tag weights (searches and opened posts), weighted, without replacement.
  * 3. A query has 1–3 tags (1 and 2 are more likely than 3).
  * 4. With no data at all, return "" (latest posts).
+ * Blocked tags are never picked.
  *
  * This is a pure function of its inputs, so it can be unit-tested with a seeded [Random].
  */
@@ -19,8 +20,9 @@ object FeedQueryGenerator {
     const val OVERRIDE_CHANCE = 0.9
 
     fun generate(data: UserData, random: Random = Random.Default): List<String> {
-        val overrides = data.overrideTags
-        val learned = data.tagWeights.filterValues { it > 0.0 }
+        val blocked = data.blockedTags.toSet()
+        val overrides = data.overrideTags.filter { it !in blocked }
+        val learned = data.tagWeights.filter { (tag, weight) -> weight > 0.0 && tag !in blocked }
 
         val useOverrides = overrides.isNotEmpty() &&
             (learned.isEmpty() || random.nextDouble() < OVERRIDE_CHANCE)

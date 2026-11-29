@@ -52,13 +52,15 @@ class RandomViewModel @Inject constructor(
         showLoading()
         rollJob = viewModelScope.launch {
             try {
-                val favs = userData.snapshot().favoriteTags
+                val data = userData.snapshot()
+                val blocked = data.blockedTags.toSet()
+                val favs = data.favoriteTags.filter { it !in blocked }
                 val current = state.value.query
                 val tag = if (_fromFavorites.value && favs.isNotEmpty()) {
                     // Avoid rolling the same favorite twice in a row when there's a choice.
                     (favs - current).ifEmpty { favs }.random()
                 } else {
-                    tags.randomTag() ?: throw IllegalStateException("Couldn't find a random tag. Try again.")
+                    rollUnblockedTag(blocked)
                 }
                 load(tag, 0)
             } catch (e: CancellationException) {
@@ -67,6 +69,14 @@ class RandomViewModel @Inject constructor(
                 showError(e)
             }
         }
+    }
+
+    private suspend fun rollUnblockedTag(blocked: Set<String>): String {
+        repeat(MAX_ROLLS) {
+            val tag = tags.randomTag()
+            if (tag != null && tag !in blocked) return tag
+        }
+        throw IllegalStateException("Couldn't find a random tag. Try again.")
     }
 
     fun setFromFavorites(value: Boolean) {
@@ -83,5 +93,9 @@ class RandomViewModel @Inject constructor(
     /** If the tag itself couldn't be picked, roll again. Otherwise reload the same tag and page. */
     override fun retry() {
         if (state.value.query.isBlank()) roll() else super.retry()
+    }
+
+    private companion object {
+        const val MAX_ROLLS = 5
     }
 }
