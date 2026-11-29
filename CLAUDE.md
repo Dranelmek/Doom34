@@ -44,7 +44,9 @@ app/src/main/java/com/doom34/app/
    ├─ LocalAppSettings.kt  CompositionLocals: current AppSettings, and LocalAppLocked
    ├─ Orientation.kt       isLandscape(), gridColumns() (the column setting scaled up in landscape)
    ├─ theme/       Color.kt (brand palette), Type.kt (monospace labels), Theme.kt (light/dark, 2dp shapes)
-   ├─ navigation/  Routes.kt (@Serializable routes + TopLevelTab enum), Doom34NavHost.kt (Scaffold + bottom bar, openTab/openScroll)
+   ├─ navigation/  Routes.kt (MainRoute, ScrollRoute, TopLevelTab enum = pager page order), Doom34NavHost.kt (Scaffold,
+   │               bottom bar / rail, tab PagerState hoisted outside the NavHost), MainTabs.kt (the four tabs as a swipeable
+   │               HorizontalPager, back-button rules, "Tap again to exit" TopHint)
    ├─ components/  PagedGridContent (shared grid-tab body) + GridMiniPageSelector, PostGrid (video/GIF badges),
    │               MiniPageSelector "<| 1 |>", FullPageSelector, ClassicSearchBox, TopSearchBar, CredentialsHint, ErrorPanel,
    │               TagWithMenu + TagMenuActions (long-press a tag → Favorite tag / Block tag; get the actions with
@@ -72,6 +74,12 @@ app/src/main/java/com/doom34/app/
 - **Learning:** `UserDataRepository.recordSearch(tags)` runs on submit. `recordPostOpened(tags)` runs when a post is shown in scroll mode.
   Weights decay ×0.99 on every write, are capped at 500 tags, and skip metadata tags (`IGNORED_TAGS`).
 - **Credentials:** `SettingsRepository` keeps `CredentialsHolder` in sync, and `AuthInterceptor` reads it on every request.
+- **Tabs:** not separate nav destinations. They're pages of one HorizontalPager inside `MainRoute`. Switch with
+  `goToTab(tab)`, which slides to a neighbour and jumps further. All tab ViewModels are scoped to the MainRoute entry, so
+  screens used in several tabs need distinct `hiltViewModel(key = …)`, as PostActionsViewModel does.
+- **Back button (MainTabs):** any tab → Search, reset to the empty landing page (`SearchViewModel.resetToLanding`). On the
+  empty landing page → `TopHint` "Tap again to exit", and a second back within 2 s calls `finish()`. Scroll mode is a normal
+  nav destination, so back pops it.
 - **Rotation / landscape:** MainActivity declares `configChanges` for orientation and size, so rotation **doesn't recreate
   the activity**: videos keep playing, and Compose just recomposes with the new LocalConfiguration. Landscape shows a
   NavigationRail instead of the bottom bar. The NavHost must stay at one fixed position in the tree (Doom34NavHost), or
@@ -129,7 +137,8 @@ Change it only through `UserDataRepository`, which uses a mutex and an atomic wr
 
 ## Status / next steps (keep this updated)
 **v1.1** adds Settings → Backup (export/import), landscape support (rail, more grid columns, contained media and video in
-scroll mode, no activity recreation on rotate), and the header banner and subtitle on the Search landing page.
+scroll mode, no activity recreation on rotate), and the header banner and subtitle on the Search landing page, swiping between tabs, and the back-button behaviour
+(back to Search, then "Tap again to exit").
 **v1 feature-complete.** Done: all four tabs (Search, Feed + Favorites, Random, Settings), scroll mode (pager and infinite,
 cross-page loading, video, immersive, preloading, tags below media), the long-press post menu, blocked tags, API error handling
 with hints, credential pasting, and unit tests (feed generator, errors/credentials, tag filter, tag_info parser).

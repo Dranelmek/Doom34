@@ -15,7 +15,9 @@
 
 ## Features
 
-The app has an Instagram-style bottom bar with four icon tabs:
+The app has an Instagram-style bottom bar with four icon tabs. You can also **swipe left and right** to switch tabs; in
+landscape the bar becomes a side rail. **Back** from any tab returns to an empty Search page. On that page, back shows
+"Tap again to exit", and a second back closes the app.
 
 | Tab | Icon | Purpose |
 |---|---|---|

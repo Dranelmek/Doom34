@@ -12,7 +12,10 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -39,6 +42,17 @@ class SearchViewModel @Inject constructor(
                 submit()
             }
         }
+    }
+
+    /** True on the empty landing page: no results, nothing loading, and an empty field. Back then means "exit?". */
+    val isAtLanding: StateFlow<Boolean> = combine(state, _input) { s, input ->
+        input.isBlank() && s.result == null && !s.loading && s.error == null
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, true)
+
+    /** Back to the empty landing page (the back button does this from any tab). */
+    fun resetToLanding() {
+        _input.value = ""
+        clear()
     }
 
     fun onInputChange(value: String) {

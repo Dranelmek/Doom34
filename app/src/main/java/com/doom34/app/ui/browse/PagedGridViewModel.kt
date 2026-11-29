@@ -33,6 +33,12 @@ abstract class PagedGridViewModel(
 
     open fun retry() = load(_state.value.query, _state.value.page)
 
+    /** Back to the initial state with no results, cancelling any load. */
+    protected fun clear() {
+        loadJob?.cancel()
+        _state.value = GridUiState()
+    }
+
     /**
      * Loads [page] of [query], cancelling any load in progress.
      * [onEmpty] runs instead of showing "No results" when page 0 comes back empty. The Feed uses it to try another query.
