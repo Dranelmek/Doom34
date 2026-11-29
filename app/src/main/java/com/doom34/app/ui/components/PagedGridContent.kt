@@ -19,6 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.doom34.app.data.model.Post
+import java.util.Objects
 import com.doom34.app.ui.gridColumns
 import com.doom34.app.ui.browse.GridUiState
 
@@ -34,6 +35,7 @@ fun PagedGridContent(
     onPostLongClick: (Post) -> Unit,
     onRetry: () -> Unit,
     onOpenSettings: () -> Unit,
+    onFocusConsumed: () -> Unit,
     modifier: Modifier = Modifier,
     emptyText: String = "No results.",
     header: @Composable () -> Unit,
@@ -41,14 +43,23 @@ fun PagedGridContent(
     val columns = gridColumns()
     val gridState = rememberLazyGridState()
     val result = state.result
-    // Scroll to the top for each newly loaded page, but not when coming back from scroll mode with the same result.
+    // Where the grid scrolls:
+    // - back from scroll mode: to the post you were viewing (state.focusPostId), then the focus is cleared;
+    // - a different page or results: to the top;
+    // - otherwise, such as coming back with the same results: it stays where it was.
+    // "Different" compares the content, not object identity, because some screens rebuild an equal result.
     var shownResult by rememberSaveable { mutableIntStateOf(0) }
-    LaunchedEffect(result) {
-        val id = result?.let { System.identityHashCode(it) } ?: return@LaunchedEffect
-        if (id != shownResult) {
-            gridState.scrollToItem(0)
-            shownResult = id
+    LaunchedEffect(result, state.focusPostId, state.loading) {
+        if (state.loading) return@LaunchedEffect
+        val r = result ?: return@LaunchedEffect
+        val key = Objects.hash(r.page, r.posts.size, r.posts.firstOrNull()?.id, r.posts.lastOrNull()?.id)
+        val focusIndex = state.focusPostId?.let { id -> r.posts.indexOfFirst { it.id == id } } ?: -1
+        when {
+            focusIndex >= 0 -> gridState.scrollToItem(focusIndex)
+            key != shownResult -> gridState.scrollToItem(0)
         }
+        shownResult = key
+        if (state.focusPostId != null) onFocusConsumed()
     }
 
     Column(modifier.fillMaxSize()) {

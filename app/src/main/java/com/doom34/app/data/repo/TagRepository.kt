@@ -4,6 +4,7 @@ import com.doom34.app.data.api.Rule34Api
 import com.doom34.app.data.api.TagInfoParser
 import com.doom34.app.data.api.XmlParsers
 import com.doom34.app.data.model.Post
+import com.doom34.app.data.model.TagSuggestion
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -21,11 +22,21 @@ class TagRepository @Inject constructor(
     @Serializable
     private data class AutocompleteItem(val label: String = "", val value: String = "")
 
-    suspend fun autocomplete(prefix: String): List<String> = withContext(Dispatchers.IO) {
+    /** Tag suggestions for [prefix], most popular first, as the site orders them. Empty on any failure. */
+    suspend fun autocomplete(prefix: String): List<TagSuggestion> = withContext(Dispatchers.IO) {
         if (prefix.isBlank()) return@withContext emptyList()
-        val body = api.autocomplete(prefix.trim()).use { it.string() }
-        runCatching { json.decodeFromString<List<AutocompleteItem>>(body).map { it.value } }
-            .getOrDefault(emptyList())
+        val body = try {
+            api.autocomplete(prefix.trim()).use { it.string() }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            return@withContext emptyList()
+        }
+        runCatching {
+            json.decodeFromString<List<AutocompleteItem>>(body)
+                .filter { it.value.isNotBlank() }
+                .map { TagSuggestion.from(it.value, it.label) }
+        }.getOrDefault(emptyList())
     }
 
     /**

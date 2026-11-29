@@ -29,7 +29,7 @@ object XmlParsers {
                         fileUrl = parser.attr("file_url"),
                         width = parser.attr("width").toIntOrNull() ?: 0,
                         height = parser.attr("height").toIntOrNull() ?: 0,
-                        tags = parser.attr("tags").split(' ').filter { it.isNotBlank() },
+                        tags = parser.attr("tags").split(' ').filter { it.isNotBlank() }.map(HtmlEntities::decode),
                         score = parser.attr("score").toIntOrNull() ?: 0,
                         rating = parser.attr("rating"),
                     )
@@ -49,7 +49,7 @@ object XmlParsers {
                 val id = parser.attr("id").toLongOrNull() ?: continue
                 tags += Tag(
                     id = id,
-                    name = parser.attr("name"),
+                    name = HtmlEntities.decode(parser.attr("name")),
                     count = parser.attr("count").toIntOrNull() ?: 0,
                     type = parser.attr("type").toIntOrNull() ?: 0,
                 )

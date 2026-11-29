@@ -109,6 +109,10 @@ app/src/main/java/com/doom34/app/
 - Autocomplete: `https://api.rule34.xxx/autocomplete.php?q=<prefix>` → JSON `[{label, value}]`. It's unofficial.
 - Auth: the `user_id` and `api_key` query parameters are required. Terms: one key per user, no ads or paywalls.
 - Videos: `file_url` ends in `.mp4` or `.webm` (`Post.isVideo`).
+- Tag names are **stored HTML-escaped** on the site (`frieren_beyond_journey&#039;s_end`), and the site also escapes search
+  input. Decode **exactly once** (`HtmlEntities.decode`, applied to autocomplete values and to post and tag names in
+  XmlParsers), then search with the decoded name. Verified on a device: searching `…journey's_end` returns that tag's posts.
+  Double-escaped junk tags (`&amp;#039;`) stay distinct after one decode.
 
 ## User-data JSON (`filesDir/doom34_data.json`)
 ```json
@@ -141,6 +145,9 @@ Change it only through `UserDataRepository`, which uses a mutex and an atomic wr
   If the source art changes, regenerate every `mipmap-*` density and `app/src/main/ic_launcher-playstore.png`.
 
 ## Status / next steps (keep this updated)
+**v1.2** adds pinch-to-zoom (Zoom.kt: ZoomMath is pure and unit-tested, and it only consumes gestures with 2+ fingers or while
+zoomed), tag autocomplete (TagSearchField + SearchViewModel.suggestions, debounced), and returning to the last viewed
+post (ScrollModeViewModel.onCleared → BrowseSessionStore.exits → PagedGridViewModel / FavoritesViewModel → GridUiState.focusPostId).
 **v1.1** adds Settings → Backup (export/import), landscape support (rail, more grid columns, contained media and video in
 scroll mode, no activity recreation on rotate), and the header banner and subtitle on the Search landing page, swiping between tabs, and the back-button behaviour
 (back to Search, then "Tap again to exit").
@@ -151,8 +158,7 @@ with hints, credential pasting, and unit tests (feed generator, errors/credentia
 Not yet verified on a device: "Search artist" (the tag_info format), copy and download on Android 8–9, video playback from the CDN (ExoPlayer uses its own HTTP stack,
 not the shared OkHttp client), and how good `TagRepository.randomTag()` is (its `TAG_PAGES` value is still a guess).
 
-Next, in priority order:
-1. Pinch-to-zoom in scroll mode. It mustn't break the pager's vertical drag (only take gestures over when zoomed in).
-2. Tag autocomplete dropdown in `ClassicSearchBox` / `TopSearchBar` (`TagRepository.autocomplete` exists).
-3. When leaving scroll mode after crossing pages, move the source grid to the page the user ended on.
-4. When arriving at a tall image from below (swiping back), start at its bottom rather than its top.
+Next, ideas (nothing committed):
+1. When arriving at a tall image from below (swiping back), start at its bottom rather than its top.
+2. Zoom for videos (the PlayerView handles its own touches today).
+3. Search history or saved searches in the Search tab, built from UserData.searchHistory.

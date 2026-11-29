@@ -56,6 +56,7 @@ fun RandomScreen(
             },
             onPostLongClick = actions::open,
             onRetry = viewModel::retry,
+            onFocusConsumed = viewModel::consumeFocus,
             onOpenSettings = onOpenSettings,
             emptyText = "No posts for this tag. Pull down or roll again with 🎲.",
         ) {

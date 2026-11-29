@@ -95,6 +95,7 @@ private fun FeedContent(
             },
             onPostLongClick = actions::open,
             onRetry = viewModel::retry,
+            onFocusConsumed = viewModel::consumeFocus,
             onOpenSettings = onOpenSettings,
             emptyText = "Nothing found for this mix of tags. Pull down or tap ↻ for a new one.",
         ) {
@@ -167,6 +168,7 @@ private fun FavoritesContent(
         },
         onPostLongClick = actions::open,
         onRetry = {},
+        onFocusConsumed = viewModel::consumeFocus,
         onOpenSettings = onOpenSettings,
         emptyText = "No favorite posts yet. Long-press a post and choose Favorite.",
     ) {

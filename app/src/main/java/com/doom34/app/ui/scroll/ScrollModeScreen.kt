@@ -50,6 +50,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -184,6 +185,8 @@ private fun InfiniteViewer(state: ScrollUiState, onCurrent: (Int) -> Unit, onLon
                         play = state.items.getOrNull(current)?.post?.id == post.id,
                         onLongPress = { onLongPress(post) },
                         modifier = Modifier.width(width).aspectRatio(post.widthOverHeight),
+                        zoom = rememberZoomState(),
+                        clip = true,
                     )
                     HorizontalDivider(thickness = 3.dp, color = MaterialTheme.colorScheme.outline)
                 }
@@ -219,9 +222,12 @@ private fun FullScreenPost(
         val mediaModifier = Modifier.width(mediaWidth).aspectRatio(post.widthOverHeight)
         // Tap detection doesn't block drags (a drag cancels the tap), so scrolling and paging still work.
         val tapToGoBack = Modifier.pointerInput(onBack) { detectTapGestures(onTap = { onBack() }) }
+        // Each page has its own zoom, reset when the post stops being the current one.
+        val zoom = rememberZoomState()
+        LaunchedEffect(isCurrent) { if (!isCurrent) zoom.reset() }
         if (fitsOnScreen && !showTags) {
             Box(Modifier.fillMaxSize().then(tapToGoBack), contentAlignment = Alignment.Center) {
-                PostMedia(post, play = isCurrent, onLongPress = onLongPress, modifier = mediaModifier)
+                PostMedia(post, play = isCurrent, onLongPress = onLongPress, modifier = mediaModifier, zoom = zoom)
             }
         } else {
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
@@ -230,7 +236,7 @@ private fun FullScreenPost(
                     Modifier.fillMaxWidth().heightIn(min = screenHeight).then(tapToGoBack),
                     contentAlignment = Alignment.Center,
                 ) {
-                    PostMedia(post, play = isCurrent, onLongPress = onLongPress, modifier = mediaModifier)
+                    PostMedia(post, play = isCurrent, onLongPress = onLongPress, modifier = mediaModifier, zoom = zoom)
                 }
                 if (showTags) PostTags(post.tags, tagActions, onTag)
             }
@@ -238,17 +244,36 @@ private fun FullScreenPost(
     }
 }
 
+/**
+ * Image or video. Images support pinch-to-zoom and double-tap zoom (see Zoom.kt). With [clip], the zoomed image stays
+ * inside its frame, which infinite mode needs so it doesn't draw over its neighbours.
+ */
 @Composable
-private fun PostMedia(post: Post, play: Boolean, onLongPress: () -> Unit, modifier: Modifier) {
+private fun PostMedia(
+    post: Post,
+    play: Boolean,
+    onLongPress: () -> Unit,
+    modifier: Modifier,
+    zoom: ZoomState,
+    clip: Boolean = false,
+) {
     if (post.isVideo) {
-        // The video player handles its own touches, so long-press doesn't reach here. Use the ⋮ button instead.
+        // The video player handles its own touches, so long-press and zoom don't reach here. Use the ⋮ button for the menu.
         VideoPlayer(url = post.fileUrl, play = play, modifier = modifier)
     } else {
         AsyncImage(
             model = post.displayUrl,
             contentDescription = null,
             contentScale = ContentScale.Fit,
-            modifier = modifier.pointerInput(post.id) { detectTapGestures(onLongPress = { onLongPress() }) },
+            modifier = modifier
+                .then(if (clip) Modifier.clipToBounds() else Modifier)
+                .pinchToZoom(zoom)
+                .pointerInput(post.id, zoom) {
+                    detectTapGestures(
+                        onLongPress = { onLongPress() },
+                        onDoubleTap = { position -> zoom.toggleAt(position, size) },
+                    )
+                },
         )
     }
 }

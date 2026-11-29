@@ -2,6 +2,9 @@ package com.doom34.app.ui.browse
 
 import com.doom34.app.data.model.PageResult
 import com.doom34.app.data.model.Post
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -36,6 +39,19 @@ class BrowseSessionStore @Inject constructor() {
     }
 
     fun get(source: BrowseSource): BrowseSession? = sessions[source]
+
+    /**
+     * Where the user was when scroll mode closed: the API page and post. The grid it came from listens for this, then
+     * switches to that page and scrolls to that post (PagedGridViewModel.onScrollExit).
+     */
+    data class ScrollExit(val source: BrowseSource, val page: Int, val postId: Long)
+
+    private val _exits = MutableSharedFlow<ScrollExit>(extraBufferCapacity = 4)
+    val exits: SharedFlow<ScrollExit> = _exits.asSharedFlow()
+
+    fun reportExit(exit: ScrollExit) {
+        _exits.tryEmit(exit)
+    }
 }
 
 /** UI state shared by every grid tab (Search / Feed / Random). */
@@ -46,4 +62,6 @@ data class GridUiState(
     val result: PageResult? = null,
     val loading: Boolean = false,
     val error: LoadError? = null,
+    /** After returning from scroll mode, the grid scrolls to this post once it's on screen, then clears it. */
+    val focusPostId: Long? = null,
 )

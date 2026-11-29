@@ -16,6 +16,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import javax.inject.Inject
@@ -36,7 +38,10 @@ class FavoritesViewModel @Inject constructor(
         .map { d -> TagFilter.filterPosts(d.favoritePosts, d.excludedTags.toSet()) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
-    val state: StateFlow<GridUiState> = combine(favorites, page) { posts, requested ->
+    /** Post to scroll to after returning from scroll mode. */
+    private val focus = MutableStateFlow<Long?>(null)
+
+    val state: StateFlow<GridUiState> = combine(favorites, page, focus) { posts, requested, focusId ->
         val pageSize = Rule34Api.PAGE_SIZE
         val lastPage = ((posts.size - 1) / pageSize).coerceAtLeast(0)
         val p = requested.coerceIn(0, lastPage)
@@ -48,8 +53,26 @@ class FavoritesViewModel @Inject constructor(
                 page = p,
                 pageSize = pageSize,
             ),
+            focusPostId = focusId,
         )
     }.stateIn(viewModelScope, SharingStarted.Eagerly, GridUiState(loading = true))
+
+    init {
+        // Scroll mode over favorites covers all of them, so work out which local page the last viewed post is on.
+        viewModelScope.launch {
+            sessions.exits.filter { it.source == BrowseSource.FAVORITES }.collect { exit ->
+                val index = favorites.value.indexOfFirst { it.id == exit.postId }
+                if (index >= 0) {
+                    page.value = index / Rule34Api.PAGE_SIZE
+                    focus.value = exit.postId
+                }
+            }
+        }
+    }
+
+    fun consumeFocus() {
+        focus.value = null
+    }
 
     val count: StateFlow<Int> = favorites.map { it.size }.stateIn(viewModelScope, SharingStarted.Eagerly, 0)
 

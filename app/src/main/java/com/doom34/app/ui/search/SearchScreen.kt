@@ -11,6 +11,7 @@ import com.doom34.app.ui.components.ClassicSearchBox
 import com.doom34.app.ui.components.CredentialsHint
 import com.doom34.app.ui.components.GridMiniPageSelector
 import com.doom34.app.ui.components.PagedGridContent
+import com.doom34.app.ui.components.SuggestionCallbacks
 import com.doom34.app.ui.components.TopSearchBar
 
 @Composable
@@ -22,11 +23,22 @@ fun SearchScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val input by viewModel.input.collectAsStateWithLifecycle()
+    val suggestionList by viewModel.suggestions.collectAsStateWithLifecycle()
     val settings = LocalAppSettings.current
+    val suggestions = SuggestionCallbacks(
+        suggestions = suggestionList,
+        onPick = viewModel::applySuggestion,
+        onDismiss = viewModel::dismissSuggestions,
+    )
 
     // Before the first search, show the website-style search box.
     if (state.result == null && !state.loading && state.error == null) {
-        ClassicSearchBox(query = input, onQueryChange = viewModel::onInputChange, onSearch = viewModel::submit) {
+        ClassicSearchBox(
+            query = input,
+            onQueryChange = viewModel::onInputChange,
+            onSearch = viewModel::submit,
+            suggestions = suggestions,
+        ) {
             if (settings.userId.isBlank() || settings.apiKey.isBlank()) CredentialsHint(onOpenSettings)
         }
         return
@@ -42,8 +54,14 @@ fun SearchScreen(
         onPostLongClick = actions::open,
         onRetry = viewModel::retry,
         onOpenSettings = onOpenSettings,
+        onFocusConsumed = viewModel::consumeFocus,
     ) {
-        TopSearchBar(query = input, onQueryChange = viewModel::onInputChange, onGo = viewModel::submit) {
+        TopSearchBar(
+            query = input,
+            onQueryChange = viewModel::onInputChange,
+            onGo = viewModel::submit,
+            suggestions = suggestions,
+        ) {
             GridMiniPageSelector(state, viewModel::goToPage)
         }
     }

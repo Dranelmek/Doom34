@@ -10,6 +10,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -29,6 +30,29 @@ abstract class PagedGridViewModel(
 
     private var loadJob: Job? = null
 
+    init {
+        // When scroll mode (opened from this grid) closes, go to where the user ended up.
+        viewModelScope.launch {
+            sessions.exits.filter { it.source == source }.collect(::onScrollExit)
+        }
+    }
+
+    /**
+     * Shows the page the user scrolled to and scrolls to the post they were on. If it's still the same page, there's no
+     * reload, only the scroll.
+     */
+    private fun onScrollExit(exit: BrowseSessionStore.ScrollExit) {
+        val s = _state.value
+        if (s.result?.page == exit.page) {
+            _state.update { it.copy(focusPostId = exit.postId) }
+        } else if (s.result != null) {
+            load(s.query, exit.page, focusPostId = exit.postId)
+        }
+    }
+
+    /** The grid has scrolled to [GridUiState.focusPostId]. */
+    fun consumeFocus() = _state.update { it.copy(focusPostId = null) }
+
     fun goToPage(page: Int) = load(_state.value.query, page)
 
     open fun retry() = load(_state.value.query, _state.value.page)
@@ -43,9 +67,9 @@ abstract class PagedGridViewModel(
      * Loads [page] of [query], cancelling any load in progress.
      * [onEmpty] runs instead of showing "No results" when page 0 comes back empty. The Feed uses it to try another query.
      */
-    protected fun load(query: String, page: Int, onEmpty: (() -> Unit)? = null) {
+    protected fun load(query: String, page: Int, onEmpty: (() -> Unit)? = null, focusPostId: Long? = null) {
         loadJob?.cancel()
-        _state.update { it.copy(query = query, page = page, loading = true, error = null) }
+        _state.update { it.copy(query = query, page = page, loading = true, error = null, focusPostId = focusPostId) }
         loadJob = viewModelScope.launch {
             try {
                 val result = posts.search(query, page)

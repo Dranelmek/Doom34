@@ -136,9 +136,7 @@ Every push to `main` builds a debug APK, which you can download from the **Actio
 - [x] Tag long-press menu (favorite or block tag), tap outside the media to leave scroll mode
 - [x] App lock with the device's screen lock
 - [x] v1.1: Backup export/import, landscape support (side rail, wider grid, 16:9 video fills the screen), header banner on Search
-- [ ] Scroll mode: pinch-to-zoom
-- [ ] Tag autocomplete in search
-- [ ] Return to the grid at the page you scrolled to
+- [x] v1.2: pinch-to-zoom, tag autocomplete, return to the last viewed post after scroll mode
 
 ## License
 

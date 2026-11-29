@@ -43,7 +43,7 @@ data class ScrollUiState(
 @HiltViewModel
 class ScrollModeViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
-    sessions: BrowseSessionStore,
+    private val sessions: BrowseSessionStore,
     private val posts: PostRepository,
     private val userData: UserDataRepository,
 ) : ViewModel() {
@@ -69,10 +69,14 @@ class ScrollModeViewModel @Inject constructor(
 
     private val recorded = HashSet<Long>()
 
+    /** The post being viewed, reported to the source grid when scroll mode closes (see [onCleared]). */
+    private var current: ScrollItem? = null
+
     /** Call when the post at [index] becomes the one being viewed. */
     fun onCurrentIndexChanged(index: Int) {
         val s = _state.value
         val item = s.items.getOrNull(index) ?: return
+        current = item
         if (recorded.add(item.post.id)) {
             viewModelScope.launch { userData.recordPostOpened(item.post.tags) }
         }
@@ -121,6 +125,12 @@ class ScrollModeViewModel @Inject constructor(
                 )
             }
         }
+    }
+
+    /** Scroll mode is closing (its nav entry was popped): tell the grid it came from where the user ended up. */
+    override fun onCleared() {
+        val item = current ?: return
+        sessions.reportExit(BrowseSessionStore.ScrollExit(route.source, item.page, item.post.id))
     }
 
     private suspend fun fetch(query: String, page: Int) = try {
