@@ -1,0 +1,5 @@
+<resources>
+    <style name="Theme.Doom34" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/doom_background</item>
+    </style>
+</resources>
