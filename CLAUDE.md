@@ -11,6 +11,15 @@ UI references are in `references/`.
 - You need the Android SDK and JDK 17+. If there's no SDK locally, push and rely on GitHub Actions (`gh run watch`).
 - Unit tests are in `app/src/test`. Keep pure logic (such as `FeedQueryGenerator`) free of Android APIs so it stays testable on the JVM.
 
+## Releasing
+- Signing: `keystore.properties` in the repo root (gitignored, **never commit or print it**) points at the owner's keystore
+  `E:/Android/doom34-release.jks` (PKCS12, alias `doom34`, so storePassword == keyPassword). If it's missing, ask the owner.
+- Every update **must** be signed with that same key, and must bump `versionCode` (+1) and `versionName` in `app/build.gradle.kts`.
+- Check minification first: `./gradlew installR8test` installs the shrunk build as a separate app (`.r8test`) next to the real one.
+- `./gradlew assembleRelease` → verify with `apksigner verify --print-certs` → `git tag -a vX.Y.Z` → push the tag →
+  `gh release create vX.Y.Z Doom34-X.Y.Z.apk --notes-file …`.
+- Build types: `debug` (`com.doom34.app.debug`, "Doom34 (debug)"), `release` (`com.doom34.app`), `r8test`.
+
 ## Architecture
 MVVM + repositories + Hilt. Data flows API/file → Repository → ViewModel (`StateFlow<UiState>`) → Composable.
 Composables hold no business logic. They render state and call ViewModel functions.
