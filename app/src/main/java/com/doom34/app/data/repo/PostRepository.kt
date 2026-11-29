@@ -19,7 +19,7 @@ class PostRepository @Inject constructor(
      * Callers keep using their original query, and exclusions are added fresh on every request.
      */
     suspend fun search(tags: String, page: Int): PageResult = withContext(Dispatchers.IO) {
-        val blocked = userData.snapshot().blockedTags
+        val blocked = userData.snapshot().excludedTags // Blocked tags plus the ethical list while it's on.
         val query = TagFilter.applyToQuery(tags, blocked)
         val parsed = api.posts(tags = query, page = page).byteStream().use(XmlParsers::parsePosts)
         PageResult(

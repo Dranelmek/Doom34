@@ -109,6 +109,15 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun removeBlockedTag(tag: String) = launch { userDataRepo.setBlockedTags(userData.value.blockedTags - tag) }
+
+    fun setEthicalMode(on: Boolean) = launch { userDataRepo.setEthicalMode(on) }
+
+    fun addEthicalTag(tag: String) = launch {
+        if (tag.isNotBlank()) userDataRepo.setEthicalTags(userData.value.ethicalTags + tag)
+    }
+
+    fun removeEthicalTag(tag: String) = launch { userDataRepo.setEthicalTags(userData.value.ethicalTags - tag) }
+    fun resetEthicalTags() = launch { userDataRepo.resetEthicalTags() }
     fun removeFavorite(tag: String) = launch { userDataRepo.toggleFavorite(tag) }
     fun clearLearnedData() = launch { userDataRepo.clearLearnedData() }
 

@@ -269,7 +269,7 @@ private fun PostTags(tags: List<String>, tagActions: TagMenuActions, onTag: (Str
             TagWithMenu(tag, tagActions, onClick = { onTag(tag) }) { clickModifier ->
                 Text(
                     if (tag in tagActions.favorites) "★ $tag" else tag,
-                    color = if (tag in tagActions.blocked) MaterialTheme.colorScheme.error else Color.White,
+                    color = if (tagActions.isHidden(tag)) MaterialTheme.colorScheme.error else Color.White,
                     style = MaterialTheme.typography.labelMedium,
                     modifier = Modifier
                         .border(1.dp, Color.White.copy(alpha = 0.35f), MaterialTheme.shapes.small)

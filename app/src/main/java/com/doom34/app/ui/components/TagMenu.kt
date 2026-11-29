@@ -8,6 +8,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarBorder
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -22,17 +23,24 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.doom34.app.ui.LocalAppLocked
 
-/** What a tag's long-press menu needs: the current favorite and blocked tags, and how to toggle them. */
+/** What a tag's long-press menu needs: the current tag lists, and how to toggle them. */
 data class TagMenuActions(
     val favorites: Set<String>,
     val blocked: Set<String>,
+    /** The ethical gooning list (Settings). It only hides tags while [ethicalMode] is on. */
+    val ethical: Set<String>,
+    val ethicalMode: Boolean,
     val onToggleFavorite: (String) -> Unit,
     val onToggleBlocked: (String) -> Unit,
-)
+    val onToggleEthical: (String) -> Unit,
+) {
+    /** True if posts with [tag] are currently hidden, by the blocklist or by the active ethical list. Shown in red. */
+    fun isHidden(tag: String): Boolean = tag in blocked || (ethicalMode && tag in ethical)
+}
 
 /**
  * Wraps a tag's visual ([content] gets the click modifier to apply). Long-press opens a small menu with
- * "Favorite tag" and "Block tag". [onClick] is the tap action. If it's null, a tap opens the menu too.
+ * "Favorite tag", "Block tag" and "Mark as not ethical". [onClick] is the tap action. If it's null, a tap opens the menu too.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -45,6 +53,7 @@ fun TagWithMenu(
     var expanded by remember { mutableStateOf(false) }
     val isFavorite = tag in actions.favorites
     val isBlocked = tag in actions.blocked
+    val isUnethical = tag in actions.ethical
     Box {
         content(
             Modifier.combinedClickable(
@@ -74,6 +83,14 @@ fun TagWithMenu(
                 onClick = {
                     expanded = false
                     actions.onToggleBlocked(tag)
+                },
+            )
+            DropdownMenuItem(
+                text = { Text(if (isUnethical) "Unmark as not ethical" else "Mark as not ethical") },
+                leadingIcon = { Icon(Icons.Filled.VisibilityOff, null) },
+                onClick = {
+                    expanded = false
+                    actions.onToggleEthical(tag)
                 },
             )
         }

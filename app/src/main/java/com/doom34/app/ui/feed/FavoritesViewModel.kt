@@ -33,7 +33,7 @@ class FavoritesViewModel @Inject constructor(
     private val page = MutableStateFlow(0)
 
     private val favorites: StateFlow<List<Post>> = userData.data
-        .map { d -> TagFilter.filterPosts(d.favoritePosts, d.blockedTags.toSet()) }
+        .map { d -> TagFilter.filterPosts(d.favoritePosts, d.excludedTags.toSet()) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     val state: StateFlow<GridUiState> = combine(favorites, page) { posts, requested ->

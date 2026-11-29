@@ -32,6 +32,7 @@ import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -147,6 +148,20 @@ fun SettingsScreen(viewModel: SettingsViewModel = hiltViewModel()) {
         )
         TagChips(userData.blockedTags, onRemove = viewModel::removeBlockedTag)
         AddTagField(onAdd = viewModel::addBlockedTag, placeholder = "block tag")
+
+        Section("Ethical gooning")
+        SwitchRow("Ethical gooning", userData.ethicalMode, viewModel::setEthicalMode)
+        Hint(
+            "A second blocklist that you can switch on and off, separate from the one above. It starts with AI-generated art " +
+                "and dubious subjects (minors, non-consent, gore, animals). Long-press any tag and choose " +
+                "\"Mark as not ethical\" to add it.",
+        )
+        if (userData.ethicalMode) {
+            Hint("Tap a tag to remove it from the list. This applies from the next page you load.")
+            TagChips(userData.ethicalTags, onRemove = viewModel::removeEthicalTag)
+            AddTagField(onAdd = viewModel::addEthicalTag, placeholder = "add tag")
+            TextButton(onClick = viewModel::resetEthicalTags) { Text("Reset to the default list") }
+        }
 
         Section("Feed")
         Hint("Override tags are used for the feed 90% of the time. Leave the list empty to use what the app learned from your activity.")

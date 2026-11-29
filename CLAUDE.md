@@ -92,6 +92,9 @@ app/src/main/java/com/doom34/app/
   `SearchViewModel` consumes it. From scroll mode, pop scroll mode first, then `openTab(SEARCH)` (see Doom34NavHost).
 - **Artist lookup:** `TagRepository.artistTags` calls `…&json=1&fields=tag_info&id=` and `TagInfoParser` reads it leniently.
   The response format is **not yet verified** against the live API. If it returns null, the sheet falls back to the tag list.
+- **Ethical gooning:** a second, switchable blocklist (`UserData.ethicalMode` + `ethicalTags`, which starts with
+  `DEFAULT_ETHICAL_TAGS`). **Always filter with `UserData.excludedTags`** (ethical list while on, plus blocked tags), never
+  `blockedTags` directly. The tag long-press menu has "Mark as not ethical".
 - **Blocked tags:** applied only in `PostRepository.search` via `TagFilter`: up to 15 `-tag` exclusions in the query (the API's
   per-query tag limit isn't documented), plus client-side removal of any post that still has a blocked tag. `FeedQueryGenerator` and
   `RandomViewModel` also skip blocked tags. Callers always pass the user's *original* query, never one with exclusions added.
@@ -115,6 +118,8 @@ app/src/main/java/com/doom34/app/
   "overrideTags": ["sfw", "frieren", "neko"],
   "favoriteTags": ["neko"],
   "blockedTags": ["gore"],
+  "ethicalMode": false,
+  "ethicalTags": ["ai_generated", "loli", "…"],
   "favoritePosts": [{ "id": 123, "previewUrl": "…", "sampleUrl": "…", "fileUrl": "…", "width": 1, "height": 1,
                       "tags": ["…"], "score": 0, "rating": "e" }] }
 ```

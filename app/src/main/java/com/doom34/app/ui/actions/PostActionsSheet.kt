@@ -201,7 +201,7 @@ private fun TagList(
                 Text(
                     tag,
                     style = MaterialTheme.typography.labelLarge,
-                    color = if (tag in tagActions.blocked) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+                    color = if (tagActions.isHidden(tag)) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier
                         .border(1.dp, MaterialTheme.colorScheme.outline, MaterialTheme.shapes.small)
                         .then(clickModifier)

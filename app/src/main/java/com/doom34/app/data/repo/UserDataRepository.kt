@@ -92,6 +92,18 @@ class UserDataRepository @Inject constructor(
         d.copy(blockedTags = if (t in d.blockedTags) d.blockedTags - t else d.blockedTags + t)
     }
 
+    suspend fun setEthicalMode(on: Boolean) = update { it.copy(ethicalMode = on) }
+
+    suspend fun setEthicalTags(tags: List<String>) =
+        update { it.copy(ethicalTags = tags.map(TagFilter::normalize).filter(String::isNotEmpty).distinct()) }
+
+    suspend fun toggleEthicalTag(tag: String) = update { d ->
+        val t = TagFilter.normalize(tag)
+        d.copy(ethicalTags = if (t in d.ethicalTags) d.ethicalTags - t else d.ethicalTags + t)
+    }
+
+    suspend fun resetEthicalTags() = update { it.copy(ethicalTags = UserData.DEFAULT_ETHICAL_TAGS) }
+
     suspend fun setBlockedTags(tags: List<String>) =
         update { it.copy(blockedTags = tags.map(TagFilter::normalize).filter(String::isNotEmpty).distinct()) }
 

@@ -67,6 +67,14 @@ class PostActionsViewModel @Inject constructor(
         .map { it.blockedTags.toSet() }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
 
+    val ethicalTags: StateFlow<Set<String>> = userData.data
+        .map { it.ethicalTags.toSet() }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
+
+    val ethicalMode: StateFlow<Boolean> = userData.data
+        .map { it.ethicalMode }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
     private val _events = Channel<PostActionEvent>(Channel.BUFFERED)
     val events: Flow<PostActionEvent> = _events.receiveAsFlow()
 
@@ -162,6 +170,18 @@ class PostActionsViewModel @Inject constructor(
                 if (was) "Unblocked \"$tag\"" else "Blocked \"$tag\". It's hidden from the next page you load.",
             )
         )
+    }
+
+    /** Tag long-press menu: add or remove [tag] in the ethical gooning list (Settings → Ethical gooning). */
+    fun toggleEthicalTag(tag: String) {
+        val was = tag in ethicalTags.value
+        viewModelScope.launch { userData.toggleEthicalTag(tag) }
+        val message = when {
+            was -> "Removed \"$tag\" from the ethical gooning list"
+            ethicalMode.value -> "Marked \"$tag\" as not ethical. It's hidden from the next page you load."
+            else -> "Marked \"$tag\" as not ethical. Turn on Ethical gooning in Settings to hide it."
+        }
+        send(PostActionEvent.Message(message))
     }
 
     private fun send(event: PostActionEvent) {

@@ -76,6 +76,8 @@ In scroll mode (not infinite), **tapping the black area** around a post goes bac
   and hides the app's content in the recent apps screen.
 - **Scroll mode:** infinite scroll on or off.
 - **Blocked tags:** posts with these tags never appear anywhere, and Feed and Random never pick them.
+- **Ethical gooning:** a second, switchable blocklist. It starts with AI-generated art and dubious subjects (minors,
+  non-consent, gore, animals), and you can edit it. Long-press any tag and choose **Mark as not ethical** to add it.
 - **Feed:** override tags, and resetting the learned tags.
 - **Random:** manage favorites.
 - **API access:** your rule34.xxx `user_id` and `api_key`. The API asks clients to send these. You can get them from your account's *Options* page on the site.

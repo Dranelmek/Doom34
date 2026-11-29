@@ -53,7 +53,7 @@ class RandomViewModel @Inject constructor(
         rollJob = viewModelScope.launch {
             try {
                 val data = userData.snapshot()
-                val blocked = data.blockedTags.toSet()
+                val blocked = data.excludedTags.toSet()
                 val favs = data.favoriteTags.filter { it !in blocked }
                 val current = state.value.query
                 val tag = if (_fromFavorites.value && favs.isNotEmpty()) {

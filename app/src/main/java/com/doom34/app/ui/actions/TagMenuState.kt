@@ -10,10 +10,15 @@ import com.doom34.app.ui.components.TagMenuActions
 fun PostActionsViewModel.tagMenuActions(): TagMenuActions {
     val favorites by favoriteTags.collectAsStateWithLifecycle()
     val blocked by blockedTags.collectAsStateWithLifecycle()
+    val ethical by ethicalTags.collectAsStateWithLifecycle()
+    val ethicalMode by ethicalMode.collectAsStateWithLifecycle()
     return TagMenuActions(
         favorites = favorites,
         blocked = blocked,
+        ethical = ethical,
+        ethicalMode = ethicalMode,
         onToggleFavorite = ::toggleFavoriteTag,
         onToggleBlocked = ::toggleBlockedTag,
+        onToggleEthical = ::toggleEthicalTag,
     )
 }

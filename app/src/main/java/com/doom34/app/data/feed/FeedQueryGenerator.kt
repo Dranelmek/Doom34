@@ -20,7 +20,7 @@ object FeedQueryGenerator {
     const val OVERRIDE_CHANCE = 0.9
 
     fun generate(data: UserData, random: Random = Random.Default): List<String> {
-        val blocked = data.blockedTags.toSet()
+        val blocked = data.excludedTags.toSet()
         val overrides = data.overrideTags.filter { it !in blocked }
         val learned = data.tagWeights.filter { (tag, weight) -> weight > 0.0 && tag !in blocked }
 

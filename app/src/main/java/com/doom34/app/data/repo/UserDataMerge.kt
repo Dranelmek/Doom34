@@ -36,6 +36,8 @@ object UserDataMerge {
         val newFavTags = unionNew(current.favoriteTags, incoming.favoriteTags)
         val newBlocked = unionNew(current.blockedTags, incoming.blockedTags)
         val newOverrides = unionNew(current.overrideTags, incoming.overrideTags)
+        // The ethical gooning list is merged too. Its on/off switch is a setting, so the current one is kept.
+        val newEthical = unionNew(current.ethicalTags, incoming.ethicalTags)
 
         val weights = HashMap(current.tagWeights)
         incoming.tagWeights.forEach { (tag, w) -> weights[tag] = maxOf(weights[tag] ?: 0.0, w) }
@@ -55,6 +57,7 @@ object UserDataMerge {
             favoriteTags = current.favoriteTags + newFavTags,
             blockedTags = current.blockedTags + newBlocked,
             overrideTags = current.overrideTags + newOverrides,
+            ethicalTags = current.ethicalTags + newEthical,
             tagWeights = mergedWeights,
             searchHistory = history,
         )
