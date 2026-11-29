@@ -12,6 +12,7 @@ import coil3.gif.GifDecoder
 import coil3.memory.MemoryCache
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.request.crossfade
+import com.doom34.app.lock.AppLockManager
 import dagger.hilt.android.HiltAndroidApp
 import okhttp3.OkHttpClient
 import javax.inject.Inject
@@ -20,6 +21,12 @@ import javax.inject.Inject
 class Doom34App : Application(), SingletonImageLoader.Factory {
 
     @Inject lateinit var okHttpClient: OkHttpClient
+    @Inject lateinit var appLock: AppLockManager
+
+    override fun onCreate() {
+        super.onCreate()
+        appLock.start()
+    }
 
     /** One app-wide Coil loader that shares the OkHttp client and has generous caches. */
     override fun newImageLoader(context: PlatformContext): ImageLoader =

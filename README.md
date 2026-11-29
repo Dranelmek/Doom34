@@ -68,6 +68,8 @@ In scroll mode (not infinite), **tapping the black area** around a post goes bac
 
 ### ⚙️ Settings
 - **Appearance:** dark mode, and grid columns (1–4).
+- **Privacy → Lock app:** requires your phone's screen lock (PIN, pattern, password, or fingerprint/face) to open Doom34 or come back to it,
+  and hides the app's content in the recent apps screen.
 - **Scroll mode:** infinite scroll on or off.
 - **Blocked tags:** posts with these tags never appear anywhere, and Feed and Random never pick them.
 - **Feed:** override tags, and resetting the learned tags.
@@ -125,6 +127,8 @@ Every push to `main` builds a debug APK, which you can download from the **Actio
 - [x] Blocked tags (Settings), applied everywhere. Pull to re-roll on Random
 - [x] Long-press post menu (favorite, taglist, search artist, copy, download, view in browser), Feed → Favorites
 - [x] Tags below images in scroll mode ("Show tags" setting)
+- [x] Tag long-press menu (favorite or block tag), tap outside the media to leave scroll mode
+- [x] App lock with the device's screen lock
 - [ ] Scroll mode: pinch-to-zoom
 - [ ] Tag autocomplete in search
 - [ ] Return to the grid at the page you scrolled to

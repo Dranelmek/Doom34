@@ -7,6 +7,7 @@ import com.doom34.app.data.repo.AppSettings
 import com.doom34.app.data.repo.SettingsRepository
 import com.doom34.app.data.repo.UserData
 import com.doom34.app.data.repo.UserDataRepository
+import com.doom34.app.lock.AppLockManager
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -20,6 +21,7 @@ import javax.inject.Inject
 class SettingsViewModel @Inject constructor(
     private val settingsRepo: SettingsRepository,
     private val userDataRepo: UserDataRepository,
+    private val appLock: AppLockManager,
 ) : ViewModel() {
 
     val settings: Flow<AppSettings> = settingsRepo.settings
@@ -35,6 +37,12 @@ class SettingsViewModel @Inject constructor(
     fun setGridColumns(value: Int) = launch { settingsRepo.setGridColumns(value) }
     fun setInfiniteScroll(value: Boolean) = launch { settingsRepo.setInfiniteScroll(value) }
     fun setShowTagsInScroll(value: Boolean) = launch { settingsRepo.setShowTagsInScroll(value) }
+
+    /** The caller checks DeviceAuth.isAvailable first. Turning it on doesn't lock right away, because the user is here. */
+    fun setAppLock(value: Boolean) = launch {
+        if (value) appLock.unlock()
+        settingsRepo.setAppLock(value)
+    }
 
     /**
      * Accepts plain values or the whole `&api_key=…&user_id=…` line pasted into either field.

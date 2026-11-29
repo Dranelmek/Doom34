@@ -44,7 +44,10 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import android.widget.Toast
+import androidx.compose.ui.platform.LocalContext
 import com.doom34.app.data.repo.AppSettings
+import com.doom34.app.lock.DeviceAuth
 import com.doom34.app.data.repo.SettingsRepository
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -87,6 +90,24 @@ fun SettingsScreen(viewModel: SettingsViewModel = hiltViewModel()) {
         Hint(
             if (settings.infiniteScroll) "Only available when infinite scroll is off."
             else "Lists each post's tags below the image. Tap a tag to search it.",
+        )
+
+        Section("Privacy")
+        val context = LocalContext.current
+        SwitchRow("Lock app", settings.appLock, onChange = { on ->
+            if (on && !DeviceAuth.isAvailable(context)) {
+                Toast.makeText(
+                    context,
+                    "Set a screen lock (PIN, pattern or password) in Android settings first",
+                    Toast.LENGTH_LONG,
+                ).show()
+            } else {
+                viewModel.setAppLock(on)
+            }
+        })
+        Hint(
+            "Asks for your screen lock (PIN, pattern, password, or fingerprint/face) whenever Doom34 is opened " +
+                "or comes back from the background. It also hides the app's content in the recent apps screen.",
         )
 
         Section("Blocked tags")

@@ -17,6 +17,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
+import com.doom34.app.ui.LocalAppLocked
 
 /**
  * Inline looping video. It plays only while [play] is true (the post is the current one) and the app is in the foreground.
@@ -34,15 +35,17 @@ fun VideoPlayer(url: String, play: Boolean, modifier: Modifier = Modifier) {
         }
     }
     DisposableEffect(player) { onDispose { player.release() } }
-    LaunchedEffect(player, play) { player.playWhenReady = play }
+    // Never play behind the app-lock screen.
+    val shouldPlay = play && !LocalAppLocked.current
+    LaunchedEffect(player, shouldPlay) { player.playWhenReady = shouldPlay }
 
     // Pause when the app goes to the background, and resume (if current) when it comes back.
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    DisposableEffect(lifecycle, player, play) {
+    DisposableEffect(lifecycle, player, shouldPlay) {
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
                 Lifecycle.Event.ON_PAUSE -> player.pause()
-                Lifecycle.Event.ON_RESUME -> if (play) player.play()
+                Lifecycle.Event.ON_RESUME -> if (shouldPlay) player.play()
                 else -> Unit
             }
         }

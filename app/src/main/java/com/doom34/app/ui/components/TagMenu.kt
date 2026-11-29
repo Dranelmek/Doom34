@@ -20,6 +20,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.doom34.app.ui.LocalAppLocked
 
 /** What a tag's long-press menu needs: the current favorite and blocked tags, and how to toggle them. */
 data class TagMenuActions(
@@ -51,7 +52,8 @@ fun TagWithMenu(
                 onLongClick = { expanded = true },
             )
         )
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+        // The menu is a popup window that would show above the lock screen, so it's hidden while locked.
+        DropdownMenu(expanded = expanded && !LocalAppLocked.current, onDismissRequest = { expanded = false }) {
             Text(
                 tag,
                 style = MaterialTheme.typography.labelMedium,

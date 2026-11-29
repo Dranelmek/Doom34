@@ -28,6 +28,8 @@ app/src/main/java/com/doom34/app/
 │  │         SettingsRepository (DataStore → AppSettings), UserDataRepository (JSON file → UserData)
 │  └─ feed/  FeedQueryGenerator: pure, weighted 1–3 tag query, overrides used 90% of the time
 ├─ di/       NetworkModule (OkHttp, Retrofit), DataModule (Json, @ApplicationScope CoroutineScope)
+├─ lock/     App lock: AppLockManager (locked StateFlow, re-locks on process ON_STOP), DeviceAuth (BiometricPrompt with
+│            BIOMETRIC_WEAK | DEVICE_CREDENTIAL), LockScreen (opaque overlay drawn above the NavHost in MainActivity)
 └─ ui/
    ├─ LocalAppSettings.kt  CompositionLocal with the current AppSettings (grid columns, infinite scroll, credentials…)
    ├─ theme/       Color.kt (brand palette), Type.kt (monospace labels), Theme.kt (light/dark, 2dp shapes)
@@ -59,6 +61,10 @@ app/src/main/java/com/doom34/app/
 - **Learning:** `UserDataRepository.recordSearch(tags)` runs on submit. `recordPostOpened(tags)` runs when a post is shown in scroll mode.
   Weights decay ×0.99 on every write, are capped at 500 tags, and skip metadata tags (`IGNORED_TAGS`).
 - **Credentials:** `SettingsRepository` keeps `CredentialsHolder` in sync, and `AuthInterceptor` reads it on every request.
+- **App lock:** MainActivity is a `FragmentActivity` (BiometricPrompt needs one), and the window theme is AppCompat (the biometric
+  fingerprint dialog on API < 28 needs that). The NavHost stays composed under `LockScreen`, so state survives unlocking.
+  Separate windows (ModalBottomSheet, DropdownMenu) and video playback must check `LocalAppLocked` so they don't show or play
+  above or behind the lock screen. Do the same in any new popup or dialog.
 - **Search from anywhere:** `SearchRequests.request(query)` (a singleton StateFlow), then navigate to the Search tab.
   `SearchViewModel` consumes it. From scroll mode, pop scroll mode first, then `openTab(SEARCH)` (see Doom34NavHost).
 - **Artist lookup:** `TagRepository.artistTags` calls `…&json=1&fields=tag_info&id=` and `TagInfoParser` reads it leniently.

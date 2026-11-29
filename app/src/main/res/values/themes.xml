@@ -1,5 +1,6 @@
 <resources>
-    <style name="Theme.Doom34" parent="android:Theme.Material.Light.NoActionBar">
+    <!-- AppCompat parent: the biometric library's fingerprint dialog (Android 8) needs it. Compose draws the actual UI. -->
+    <style name="Theme.Doom34" parent="Theme.AppCompat.Light.NoActionBar">
         <item name="android:windowBackground">@color/doom_background</item>
     </style>
 </resources>

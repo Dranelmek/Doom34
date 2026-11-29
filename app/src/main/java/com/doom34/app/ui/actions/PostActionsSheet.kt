@@ -52,6 +52,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.doom34.app.data.model.Post
+import com.doom34.app.ui.LocalAppLocked
 import com.doom34.app.ui.components.TagMenuActions
 import com.doom34.app.ui.components.TagWithMenu
 
@@ -93,6 +94,11 @@ fun PostActionsSheet(viewModel: PostActionsViewModel, onOpenSearch: () -> Unit) 
     }
 
     val state = sheet ?: return
+    // The sheet is its own window and would sit above the lock screen, so close it while locked.
+    if (LocalAppLocked.current) {
+        LaunchedEffect(Unit) { viewModel.dismiss() }
+        return
+    }
     ModalBottomSheet(onDismissRequest = viewModel::dismiss) {
         Column(
             Modifier
