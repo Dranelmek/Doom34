@@ -87,6 +87,11 @@ class UserDataRepository @Inject constructor(
         d.copy(favoritePosts = if (without.size == d.favoritePosts.size) listOf(post) + d.favoritePosts else without)
     }
 
+    suspend fun toggleBlocked(tag: String) = update { d ->
+        val t = TagFilter.normalize(tag)
+        d.copy(blockedTags = if (t in d.blockedTags) d.blockedTags - t else d.blockedTags + t)
+    }
+
     suspend fun setBlockedTags(tags: List<String>) =
         update { it.copy(blockedTags = tags.map(TagFilter::normalize).filter(String::isNotEmpty).distinct()) }
 

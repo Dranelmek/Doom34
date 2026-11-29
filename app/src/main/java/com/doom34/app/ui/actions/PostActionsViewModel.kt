@@ -59,6 +59,14 @@ class PostActionsViewModel @Inject constructor(
         .map { d -> d.favoritePosts.mapTo(HashSet()) { it.id } }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
 
+    val favoriteTags: StateFlow<Set<String>> = userData.data
+        .map { it.favoriteTags.toSet() }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
+
+    val blockedTags: StateFlow<Set<String>> = userData.data
+        .map { it.blockedTags.toSet() }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
+
     private val _events = Channel<PostActionEvent>(Channel.BUFFERED)
     val events: Flow<PostActionEvent> = _events.receiveAsFlow()
 
@@ -136,6 +144,24 @@ class PostActionsViewModel @Inject constructor(
         val post = _sheet.value?.post ?: return
         send(PostActionEvent.OpenUrl(post.webUrl))
         dismiss()
+    }
+
+    /** Tag long-press menu: add or remove [tag] in the favorite tags (Random → from favorites). */
+    fun toggleFavoriteTag(tag: String) {
+        val was = tag in favoriteTags.value
+        viewModelScope.launch { userData.toggleFavorite(tag) }
+        send(PostActionEvent.Message(if (was) "Removed \"$tag\" from favorite tags" else "Added \"$tag\" to favorite tags"))
+    }
+
+    /** Tag long-press menu: block or unblock [tag]. */
+    fun toggleBlockedTag(tag: String) {
+        val was = tag in blockedTags.value
+        viewModelScope.launch { userData.toggleBlocked(tag) }
+        send(
+            PostActionEvent.Message(
+                if (was) "Unblocked \"$tag\"" else "Blocked \"$tag\". It's hidden from the next page you load.",
+            )
+        )
     }
 
     private fun send(event: PostActionEvent) {

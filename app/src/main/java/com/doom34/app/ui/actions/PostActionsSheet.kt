@@ -9,6 +9,7 @@ import android.os.Build
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -39,7 +40,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -52,6 +52,8 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.doom34.app.data.model.Post
+import com.doom34.app.ui.components.TagMenuActions
+import com.doom34.app.ui.components.TagWithMenu
 
 /**
  * The long-press bottom sheet, plus handling of its one-off events (messages, opening a URL, going to Search).
@@ -100,7 +102,12 @@ fun PostActionsSheet(viewModel: PostActionsViewModel, onOpenSearch: () -> Unit) 
                 .padding(bottom = 24.dp),
         ) {
             if (state.showingTags) {
-                TagList(state, onBack = { viewModel.open(state.post) }, onTag = viewModel::searchTag)
+                TagList(
+                    state = state,
+                    tagActions = viewModel.tagMenuActions(),
+                    onBack = { viewModel.open(state.post) },
+                    onTag = viewModel::searchTag,
+                )
             } else {
                 Menu(
                     post = state.post,
@@ -165,18 +172,36 @@ private fun MenuItem(icon: ImageVector, label: String, enabled: Boolean, onClick
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun TagList(state: PostSheetState, onBack: () -> Unit, onTag: (String) -> Unit) {
+private fun TagList(
+    state: PostSheetState,
+    tagActions: TagMenuActions,
+    onBack: () -> Unit,
+    onTag: (String) -> Unit,
+) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back to menu") }
-        Text("tags · tap to search", style = MaterialTheme.typography.titleMedium)
+        Text("tags · tap to search, hold for more", style = MaterialTheme.typography.titleMedium)
     }
     state.tagsNote?.let {
         Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
         Spacer(Modifier.height(6.dp))
     }
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
         state.post.tags.forEach { tag ->
-            SuggestionChip(onClick = { onTag(tag) }, label = { Text(tag) })
+            TagWithMenu(tag, tagActions, onClick = { onTag(tag) }) { clickModifier ->
+                Text(
+                    tag,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = if (tag in tagActions.blocked) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier
+                        .border(1.dp, MaterialTheme.colorScheme.outline, MaterialTheme.shapes.small)
+                        .then(clickModifier)
+                        .padding(horizontal = 10.dp, vertical = 7.dp),
+                )
+            }
         }
     }
 }

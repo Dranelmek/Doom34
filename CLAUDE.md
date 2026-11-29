@@ -33,7 +33,9 @@ app/src/main/java/com/doom34/app/
    ├─ theme/       Color.kt (brand palette), Type.kt (monospace labels), Theme.kt (light/dark, 2dp shapes)
    ├─ navigation/  Routes.kt (@Serializable routes + TopLevelTab enum), Doom34NavHost.kt (Scaffold + bottom bar, openTab/openScroll)
    ├─ components/  PagedGridContent (shared grid-tab body) + GridMiniPageSelector, PostGrid (video/GIF badges),
-   │               MiniPageSelector "<| 1 |>", FullPageSelector, ClassicSearchBox, TopSearchBar, CredentialsHint, ErrorPanel
+   │               MiniPageSelector "<| 1 |>", FullPageSelector, ClassicSearchBox, TopSearchBar, CredentialsHint, ErrorPanel,
+   │               TagWithMenu + TagMenuActions (long-press a tag → Favorite tag / Block tag; get the actions with
+   │               `actions.tagMenuActions()` from PostActionsViewModel)
    ├─ browse/      PagedGridViewModel (base for grid tabs), BrowseSession + BrowseSessionStore (grid → scroll mode),
    │               GridUiState, LoadError
    ├─ search/      SearchScreen + SearchViewModel (query from the text field)

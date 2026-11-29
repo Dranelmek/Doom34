@@ -1,10 +1,14 @@
 package com.doom34.app.ui.feed
 
+import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -29,6 +33,8 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.doom34.app.ui.actions.PostActionsSheet
 import com.doom34.app.ui.actions.PostActionsViewModel
+import com.doom34.app.ui.actions.tagMenuActions
+import com.doom34.app.ui.components.TagWithMenu
 import com.doom34.app.ui.components.GridMiniPageSelector
 import com.doom34.app.ui.components.PagedGridContent
 
@@ -94,17 +100,40 @@ private fun FeedContent(
         ) {
             Column(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 2.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = when {
-                            state.loading && state.result == null -> "building feed…"
-                            state.query.isBlank() -> "feed: latest posts"
-                            else -> "feed: ${state.query}"
-                        },
-                        style = MaterialTheme.typography.labelLarge,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f),
-                    )
+                    val feedTags = state.query.split(' ').filter { it.isNotBlank() }
+                    if (feedTags.isEmpty()) {
+                        Text(
+                            text = if (state.loading && state.result == null) "building feed…" else "feed: latest posts",
+                            style = MaterialTheme.typography.labelLarge,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
+                    } else {
+                        // Each tag of the current feed query. Tap or hold one for Favorite tag / Block tag.
+                        val tagActions = actions.tagMenuActions()
+                        Row(
+                            Modifier.weight(1f).horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text("feed:", style = MaterialTheme.typography.labelLarge)
+                            feedTags.forEach { tag ->
+                                TagWithMenu(tag, tagActions, onClick = null) { clickModifier ->
+                                    Text(
+                                        if (tag in tagActions.favorites) "★ $tag" else tag,
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = MaterialTheme.colorScheme.tertiary,
+                                        maxLines = 1,
+                                        modifier = Modifier
+                                            .border(1.dp, MaterialTheme.colorScheme.tertiary, MaterialTheme.shapes.small)
+                                            .then(clickModifier)
+                                            .padding(horizontal = 6.dp, vertical = 3.dp),
+                                    )
+                                }
+                            }
+                        }
+                    }
                     IconButton(onClick = viewModel::refresh, enabled = !state.loading) {
                         Icon(Icons.Filled.Refresh, contentDescription = "New feed")
                     }

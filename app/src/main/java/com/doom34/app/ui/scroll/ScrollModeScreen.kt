@@ -5,7 +5,6 @@ import android.content.Context
 import android.content.ContextWrapper
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -64,6 +63,9 @@ import com.doom34.app.data.model.Post
 import com.doom34.app.ui.LocalAppSettings
 import com.doom34.app.ui.actions.PostActionsSheet
 import com.doom34.app.ui.actions.PostActionsViewModel
+import com.doom34.app.ui.actions.tagMenuActions
+import com.doom34.app.ui.components.TagMenuActions
+import com.doom34.app.ui.components.TagWithMenu
 import kotlinx.coroutines.flow.distinctUntilChanged
 
 /**
@@ -103,9 +105,11 @@ fun ScrollModeScreen(
             PagedViewer(
                 state = state,
                 showTags = settings.showTagsInScroll,
+                tagActions = actions.tagMenuActions(),
                 onCurrent = viewModel::onCurrentIndexChanged,
                 onLongPress = actions::open,
                 onTag = actions::searchTag,
+                onBack = onBack,
             )
         }
         PreloadAhead(state.items.map { it.post }, currentIndex)
@@ -124,9 +128,11 @@ fun ScrollModeScreen(
 private fun PagedViewer(
     state: ScrollUiState,
     showTags: Boolean,
+    tagActions: TagMenuActions,
     onCurrent: (Int) -> Unit,
     onLongPress: (Post) -> Unit,
     onTag: (String) -> Unit,
+    onBack: () -> Unit,
 ): Int {
     val pagerState = rememberPagerState(initialPage = state.startIndex) { state.items.size }
     LaunchedEffect(pagerState) {
@@ -143,8 +149,10 @@ private fun PagedViewer(
             post = post,
             isCurrent = pagerState.settledPage == index,
             showTags = showTags,
+            tagActions = tagActions,
             onLongPress = { onLongPress(post) },
             onTag = onTag,
+            onBack = onBack,
         )
     }
     return pagerState.settledPage
@@ -180,30 +188,38 @@ private fun InfiniteViewer(state: ScrollUiState, onCurrent: (Int) -> Unit, onLon
 /**
  * One post filling a pager page. Short media is centered on screen. Tall media scrolls at full width.
  * With [showTags], the tags follow below the media (scroll down to reach them, then keep going to the next post).
+ * Tapping the black area around the media goes back. The media and tags handle their own taps, so those don't count.
  */
 @Composable
 private fun FullScreenPost(
     post: Post,
     isCurrent: Boolean,
     showTags: Boolean,
+    tagActions: TagMenuActions,
     onLongPress: () -> Unit,
     onTag: (String) -> Unit,
+    onBack: () -> Unit,
 ) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val screenHeight = maxHeight
         val fitsOnScreen = post.isVideo || maxWidth / post.widthOverHeight <= maxHeight
         val mediaModifier = Modifier.fillMaxWidth().aspectRatio(post.widthOverHeight)
+        // Tap detection doesn't block drags (a drag cancels the tap), so scrolling and paging still work.
+        val tapToGoBack = Modifier.pointerInput(onBack) { detectTapGestures(onTap = { onBack() }) }
         if (fitsOnScreen && !showTags) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Box(Modifier.fillMaxSize().then(tapToGoBack), contentAlignment = Alignment.Center) {
                 PostMedia(post, play = isCurrent, onLongPress = onLongPress, modifier = mediaModifier)
             }
         } else {
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
                 // At least one screen tall, so short media stays centered and the tags start below the fold.
-                Box(Modifier.fillMaxWidth().heightIn(min = screenHeight), contentAlignment = Alignment.Center) {
+                Box(
+                    Modifier.fillMaxWidth().heightIn(min = screenHeight).then(tapToGoBack),
+                    contentAlignment = Alignment.Center,
+                ) {
                     PostMedia(post, play = isCurrent, onLongPress = onLongPress, modifier = mediaModifier)
                 }
-                if (showTags) PostTags(post.tags, onTag)
+                if (showTags) PostTags(post.tags, tagActions, onTag)
             }
         }
     }
@@ -224,25 +240,30 @@ private fun PostMedia(post: Post, play: Boolean, onLongPress: () -> Unit, modifi
     }
 }
 
-/** The post's tags as small boxes. Tapping one searches it. */
+/**
+ * The post's tags as small boxes. Tapping one searches it, and long-pressing opens Favorite tag / Block tag.
+ * Favorite tags get a ★, and blocked ones are shown in the error colour.
+ */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun PostTags(tags: List<String>, onTag: (String) -> Unit) {
+private fun PostTags(tags: List<String>, tagActions: TagMenuActions, onTag: (String) -> Unit) {
     FlowRow(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         tags.forEach { tag ->
-            Text(
-                tag,
-                color = Color.White,
-                style = MaterialTheme.typography.labelMedium,
-                modifier = Modifier
-                    .border(1.dp, Color.White.copy(alpha = 0.35f), MaterialTheme.shapes.small)
-                    .clickable { onTag(tag) }
-                    .padding(horizontal = 8.dp, vertical = 5.dp),
-            )
+            TagWithMenu(tag, tagActions, onClick = { onTag(tag) }) { clickModifier ->
+                Text(
+                    if (tag in tagActions.favorites) "★ $tag" else tag,
+                    color = if (tag in tagActions.blocked) MaterialTheme.colorScheme.error else Color.White,
+                    style = MaterialTheme.typography.labelMedium,
+                    modifier = Modifier
+                        .border(1.dp, Color.White.copy(alpha = 0.35f), MaterialTheme.shapes.small)
+                        .then(clickModifier)
+                        .padding(horizontal = 8.dp, vertical = 5.dp),
+                )
+            }
         }
     }
 }

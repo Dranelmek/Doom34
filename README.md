@@ -47,6 +47,9 @@ Long-press any post in a grid or in scroll mode (or tap **⋮** in scroll mode, 
 - **Copy image:** copies the image to the clipboard, to paste into other apps.
 - **Download:** saves the original to `Pictures/Doom34`.
 - **View in browser:** opens the post on rule34.xxx.
+
+Long-press a **tag** (below the image in scroll mode, in the taglist, or at the top of the Feed) for **Favorite tag** and **Block tag**.
+In scroll mode (not infinite), **tapping the black area** around a post goes back to the grid.
 - Video posts play inline.
 
 ### ⭐ Feed mode
