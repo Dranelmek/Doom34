@@ -8,6 +8,7 @@
 
 > **18+ only.** Doom34 is an unofficial third-party client and isn't affiliated with rule34.xxx.
 > It shows content from the site's public API. It doesn't host anything and has no ads or paywall, as the API terms require.
+> <br>
 > Let's add DOOMSCROLLING to Rule 34
 
 ---
