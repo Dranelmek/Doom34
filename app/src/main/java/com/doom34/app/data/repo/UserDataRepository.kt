@@ -3,6 +3,7 @@ package com.doom34.app.data.repo
 import android.content.Context
 import com.doom34.app.di.ApplicationScope
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -32,6 +33,8 @@ class UserDataRepository @Inject constructor(
     private val _data = MutableStateFlow(UserData())
     val data: StateFlow<UserData> = _data.asStateFlow()
 
+    private val loaded = CompletableDeferred<Unit>()
+
     init {
         scope.launch(Dispatchers.IO) {
             mutex.withLock {
@@ -40,7 +43,14 @@ class UserDataRepository @Inject constructor(
                         .getOrDefault(UserData())
                 }
             }
+            loaded.complete(Unit)
         }
+    }
+
+    /** The current data, after waiting for the file to load. Use it for one-off reads at startup, such as building the feed query. */
+    suspend fun snapshot(): UserData {
+        loaded.await()
+        return _data.value
     }
 
     suspend fun recordSearch(tags: List<String>) {

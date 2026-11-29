@@ -18,7 +18,7 @@ Composables hold no business logic. They render state and call ViewModel functio
 ```
 app/src/main/java/com/doom34/app/
 ├─ Doom34App.kt            @HiltAndroidApp; app-wide Coil ImageLoader (shares OkHttp)
-├─ MainActivity.kt         applies Doom34Theme(darkMode) → Doom34NavHost
+├─ MainActivity.kt         waits for settings → provides LocalAppSettings → Doom34Theme(darkMode) → Doom34NavHost
 ├─ data/
 │  ├─ api/   Rule34Api (Retrofit, returns ResponseBody), XmlParsers (XmlPullParser),
 │  │         AuthInterceptor + CredentialsHolder (appends user_id/api_key to api.rule34.xxx only)
@@ -28,20 +28,28 @@ app/src/main/java/com/doom34/app/
 │  └─ feed/  FeedQueryGenerator: pure, weighted 1–3 tag query, overrides used 90% of the time
 ├─ di/       NetworkModule (OkHttp, Retrofit), DataModule (Json, @ApplicationScope CoroutineScope)
 └─ ui/
+   ├─ LocalAppSettings.kt  CompositionLocal with the current AppSettings (grid columns, infinite scroll, credentials…)
    ├─ theme/       Color.kt (brand palette), Type.kt (monospace labels), Theme.kt (light/dark, 2dp shapes)
-   ├─ navigation/  Routes.kt (@Serializable routes + TopLevelTab enum), Doom34NavHost.kt (Scaffold + bottom bar)
-   ├─ components/  PostGrid, MiniPageSelector "<| 1 |>", FullPageSelector, ClassicSearchBox, TopSearchBar, PlaceholderScreen
-   ├─ browse/      BrowseSession + BrowseSessionStore (grid → scroll-mode hand-off), GridUiState
-   ├─ search/      SearchScreen + SearchViewModel   ← the reference implementation for a grid tab
-   ├─ feed/        FeedScreen (placeholder, see TODO)
-   ├─ random/      RandomScreen (placeholder, see TODO)
-   ├─ scroll/      ScrollModeScreen + ScrollModeViewModel (partial, see TODO)
-   └─ settings/    SettingsScreen + SettingsViewModel (complete)
+   ├─ navigation/  Routes.kt (@Serializable routes + TopLevelTab enum), Doom34NavHost.kt (Scaffold + bottom bar, openTab/openScroll)
+   ├─ components/  PagedGridContent (shared grid-tab body) + GridMiniPageSelector, PostGrid (video/GIF badges),
+   │               MiniPageSelector "<| 1 |>", FullPageSelector, ClassicSearchBox, TopSearchBar, CredentialsHint, ErrorPanel
+   ├─ browse/      PagedGridViewModel (base for grid tabs), BrowseSession + BrowseSessionStore (grid → scroll mode),
+   │               GridUiState, LoadError
+   ├─ search/      SearchScreen + SearchViewModel (query from the text field)
+   ├─ feed/        FeedScreen + FeedViewModel (query from FeedQueryGenerator, pull to refresh, retries empty mixes)
+   ├─ random/      RandomScreen + RandomViewModel (query = random tag or favorite, ☆ toggle, from-favorites switch)
+   ├─ scroll/      ScrollModeScreen (VerticalPager or LazyColumn, immersive, preloading), ScrollModeViewModel
+   │               (loads pages in both directions, dedupes by post id, records opened tags), VideoPlayer (Media3)
+   └─ settings/    SettingsScreen + SettingsViewModel
 ```
 
 ### Key flows
-- **Grid tab → scroll mode:** the tab's ViewModel calls `BrowseSessionStore.put(BrowseSession(source, query, page, posts, startIndex))`,
-  then navigates to `ScrollRoute(source)`. `ScrollModeViewModel` reads the session back. Posts are never passed through nav args.
+- **Grid tab → scroll mode:** `PagedGridViewModel.openPost(index)` stores a `BrowseSession(source, query, page, posts, startIndex)`
+  in `BrowseSessionStore`, then the screen navigates to `ScrollRoute(source)`. `ScrollModeViewModel` reads the session back.
+  Posts are never passed through nav args.
+- **Scroll mode edge-swipe:** there's no custom gesture code. Each pager page is a `verticalScroll` box, and Pager's nested
+  scrolling moves to the next or previous page once the inner scroll hits its end. In lazy layouts, keys are `post.id`,
+  so appended or prepended pages must be deduplicated (duplicate keys crash).
 - **Learning:** `UserDataRepository.recordSearch(tags)` runs on submit. `recordPostOpened(tags)` runs when a post is shown in scroll mode.
   Weights decay ×0.99 on every write, are capped at 500 tags, and skip metadata tags (`IGNORED_TAGS`).
 - **Credentials:** `SettingsRepository` keeps `CredentialsHolder` in sync, and `AuthInterceptor` reads it on every request.
@@ -69,27 +77,28 @@ Change it only through `UserDataRepository`, which uses a mutex and an atomic wr
 
 ## Conventions
 - UI state: an immutable data class exposed as `StateFlow` from the ViewModel. Shared grid state is `GridUiState`.
-- New grid tabs (Feed and Random) should copy `SearchViewModel` and `SearchScreen`: TopBar/header + `MiniPageSelector`, `PostGrid` with
-  `FullPageSelector` as the footer, and `BrowseSession` before opening scroll mode.
+- A grid tab = a `PagedGridViewModel` subclass (it only decides the query and calls `load(query, page)`) +
+  `PagedGridContent(state, …) { header }` with `GridMiniPageSelector` in the header. Don't duplicate the paging, error or session logic.
+- Read settings with `LocalAppSettings.current`. Only the Settings screen injects `SettingsViewModel`.
 - Page numbers are **0-based internally** and shown as `page + 1`.
 - **Errors:** the API sends errors with HTTP 200 as XML (`<error>Missing authentication…</error>`). `XmlParsers` turns these into
   `Rule34ApiException`. ViewModels map any failure with `LoadError.from(e, hasCredentials)` and render it with
   `ErrorPanel` (hint + Retry / Open Settings). Always rethrow `CancellationException` (don't use `runCatching` around loads).
 - The look is oldschool: use theme colours and shapes (`MaterialTheme.colorScheme.*`) and never hard-code colours outside `ui/theme`
-  (except the black scroll-mode background). Labels and controls use the monospace typography styles.
+  (except black and white media overlays: the scroll-mode background, badges on thumbnails). Labels and controls use the monospace typography styles.
 - Add dependencies only through `gradle/libs.versions.toml`.
 - Launcher icons are generated from `references/App_icon.png` (rounded square, round, and full-bleed adaptive foreground on `#AAE5A4`).
   If the source art changes, regenerate every `mipmap-*` density and `app/src/main/ic_launcher-playstore.png`.
 
 ## Status / next steps (keep this updated)
-Done: scaffold, theme, icon, navigation, API layer, Search tab, Settings, user-data JSON, feed generator with tests.
-Next, in priority order. Each has a `TODO(...)` in the named file:
-1. `TODO(scroll)` in ScrollModeScreen.kt and ScrollModeViewModel.kt:
-   - VerticalPager, where over-scrolling at an image edge goes to the next or previous post (NestedScrollConnection)
-   - LazyColumn when `infiniteScroll` is on
-   - loading the next or previous page across ends
-   - ExoPlayer for videos, and zoom
-2. `TODO(feed)` in FeedScreen.kt
-3. `TODO(random)` in RandomScreen.kt
-4. Autocomplete dropdown in `ClassicSearchBox` and `TopSearchBar`
-5. Image preloading (Coil `enqueue` for the next N `displayUrl`s)
+Done: all four tabs (Search, Feed, Random, Settings), scroll mode (pager and infinite, cross-page loading, video,
+immersive, preloading), API error handling with hints, credential pasting, and unit tests for the feed generator, errors and credentials.
+
+Not yet verified on a device: edge-swipe feel in the pager, video playback from the CDN (ExoPlayer uses its own HTTP stack,
+not the shared OkHttp client), and how good `TagRepository.randomTag()` is (its `TAG_PAGES` value is still a guess).
+
+Next, in priority order:
+1. Pinch-to-zoom in scroll mode. It mustn't break the pager's vertical drag (only take gestures over when zoomed in).
+2. Tag autocomplete dropdown in `ClassicSearchBox` / `TopSearchBar` (`TagRepository.autocomplete` exists).
+3. When leaving scroll mode after crossing pages, move the source grid to the page the user ended on.
+4. When arriving at a tall image from below (swiping back), start at its bottom rather than its top.

@@ -61,7 +61,8 @@ fun Doom34NavHost() {
             }
         },
     ) { padding ->
-        Box(Modifier.padding(padding)) {
+        // Scroll mode is full-screen (immersive), so it gets no bar padding.
+        Box(if (inScrollMode) Modifier else Modifier.padding(padding)) {
             NavHost(navController = navController, startDestination = SearchRoute) {
                 composable<SearchRoute> {
                     SearchScreen(
@@ -69,8 +70,18 @@ fun Doom34NavHost() {
                         onOpenSettings = { openTab(TopLevelTab.SETTINGS) },
                     )
                 }
-                composable<FeedRoute> { FeedScreen() }
-                composable<RandomRoute> { RandomScreen() }
+                composable<FeedRoute> {
+                    FeedScreen(
+                        onOpenPost = { openScroll(BrowseSource.FEED) },
+                        onOpenSettings = { openTab(TopLevelTab.SETTINGS) },
+                    )
+                }
+                composable<RandomRoute> {
+                    RandomScreen(
+                        onOpenPost = { openScroll(BrowseSource.RANDOM) },
+                        onOpenSettings = { openTab(TopLevelTab.SETTINGS) },
+                    )
+                }
                 composable<SettingsRoute> { SettingsScreen() }
                 composable<ScrollRoute> { ScrollModeScreen(onBack = { navController.popBackStack() }) }
             }

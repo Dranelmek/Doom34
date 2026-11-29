@@ -103,12 +103,14 @@ Every push to `main` builds a debug APK, which you can download from the **Actio
 - [x] Search tab (classic box → grid + paging)
 - [x] Settings (appearance, scroll, feed overrides, favorites, API credentials)
 - [x] User-data JSON and feed query generator (unit tested)
-- [ ] Scroll mode: pager with edge-swipe to the next/previous post, infinite-scroll mode, loading across pages
-- [ ] Scroll mode: video playback, pinch-to-zoom
-- [ ] Feed tab
-- [ ] Random tab (random tag, favorites star, from-favorites toggle)
+- [x] Clear API errors with hints (missing or rejected key, network), pasting the credentials line in Settings
+- [x] Scroll mode: pager with edge-swipe to the next/previous post, infinite-scroll mode, loading across pages
+- [x] Scroll mode: inline video playback, immersive full screen, preloading the next images
+- [x] Feed tab (weighted 1–3 tag queries, pull to refresh, auto-retry for empty mixes)
+- [x] Random tab (random tag, favorites star, from-favorites toggle)
+- [ ] Scroll mode: pinch-to-zoom
 - [ ] Tag autocomplete in search
-- [ ] Preload thumbnails and images ahead of scrolling
+- [ ] Return to the grid at the page you scrolled to
 
 ## License
 
