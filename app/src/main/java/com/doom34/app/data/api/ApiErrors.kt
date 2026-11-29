@@ -21,17 +21,34 @@ sealed class Rule34ApiException(message: String) : Exception(message) {
     }
 }
 
-/** Parses the credentials line from the site's Options page, e.g. `&api_key=abc123&user_id=42`. */
+/**
+ * Works out user_id and api_key from what the user typed or pasted into the two Settings fields.
+ * Either field may hold the credentials line from the site's Options page (`&api_key=abc123&user_id=42`),
+ * also HTML-escaped (`&amp;`), URL-encoded (`%26`, `%3D`), with `:` instead of `=`, or with quotes and spaces.
+ * Otherwise each field is taken as a plain value.
+ */
 object CredentialParser {
-    private val API_KEY = Regex("""api_key=([^&\s]+)""")
-    private val USER_ID = Regex("""user_id=([^&\s]+)""")
+    private val API_KEY = Regex("""api_key\s*[=:]\s*["']?([A-Za-z0-9_-]+)""", RegexOption.IGNORE_CASE)
+    private val USER_ID = Regex("""user_id\s*[=:]\s*["']?(\d+)""", RegexOption.IGNORE_CASE)
+    private val PLAIN_KEY = Regex("""[A-Za-z0-9_-]+""")
 
-    data class Credentials(val userId: String, val apiKey: String)
+    /** A null value means none was found. */
+    data class Parsed(val userId: String?, val apiKey: String?)
 
-    /** Returns null if [text] doesn't contain both `api_key=` and `user_id=`. */
-    fun parse(text: String): Credentials? {
-        val key = API_KEY.find(text)?.groupValues?.get(1) ?: return null
-        val id = USER_ID.find(text)?.groupValues?.get(1) ?: return null
-        return Credentials(userId = id, apiKey = key)
+    fun resolve(userIdField: String, apiKeyField: String): Parsed {
+        val a = normalize(userIdField)
+        val b = normalize(apiKeyField)
+        val apiKey = find(API_KEY, a) ?: find(API_KEY, b)
+            ?: b.trim().takeIf { PLAIN_KEY.matches(it) && !it.all(Char::isDigit) }
+        val userId = find(USER_ID, a) ?: find(USER_ID, b)
+            ?: a.trim().takeIf { it.isNotEmpty() && it.all(Char::isDigit) }
+        return Parsed(userId = userId, apiKey = apiKey)
     }
+
+    private fun find(regex: Regex, text: String) = regex.find(text)?.groupValues?.get(1)
+
+    private fun normalize(text: String) = text
+        .replace("&amp;", "&", ignoreCase = true)
+        .replace("%26", "&")
+        .replace("%3D", "=", ignoreCase = true)
 }

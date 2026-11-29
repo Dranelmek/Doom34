@@ -16,6 +16,10 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material3.IconButton
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -97,12 +101,21 @@ fun SettingsScreen(viewModel: SettingsViewModel = hiltViewModel()) {
         )
         val hasCredentials = settings.userId.isNotBlank() && settings.apiKey.isNotBlank()
         Text(
-            if (hasCredentials) "Status: key saved" else "Status: no key saved, so searches won't work",
+            if (hasCredentials) "Status: key saved" else "Status: incomplete, so searches won't work",
             style = MaterialTheme.typography.labelMedium,
             color = if (hasCredentials) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
-            modifier = Modifier.padding(vertical = 4.dp),
+            modifier = Modifier.padding(top = 4.dp),
         )
-        CredentialsForm(settings.userId, settings.apiKey, viewModel::saveCredentials)
+        // Shows what's actually stored without revealing the key: the user_id, and the key's length and last 4 characters.
+        Text(
+            "Stored user_id: ${settings.userId.ifBlank { "(none)" }}\n" +
+                "Stored api_key: " + if (settings.apiKey.isBlank()) "(none)" else
+                "…${settings.apiKey.takeLast(4)} (${settings.apiKey.length} chars)",
+            style = MaterialTheme.typography.labelSmall,
+            modifier = Modifier.padding(bottom = 6.dp),
+        )
+        val message by viewModel.credentialsMessage.collectAsStateWithLifecycle()
+        CredentialsForm(settings.userId, settings.apiKey, message, viewModel::saveCredentials)
         Spacer(Modifier.height(32.dp))
     }
 }
@@ -164,9 +177,15 @@ private fun AddTagField(onAdd: (String) -> Unit) {
 }
 
 @Composable
-private fun CredentialsForm(userId: String, apiKey: String, onSave: (String, String) -> Unit) {
+private fun CredentialsForm(
+    userId: String,
+    apiKey: String,
+    message: SettingsViewModel.CredentialsMessage?,
+    onSave: (String, String) -> Unit,
+) {
     var id by remember(userId) { mutableStateOf(userId) }
     var key by remember(apiKey) { mutableStateOf(apiKey) }
+    var showKey by remember { mutableStateOf(false) }
     OutlinedTextField(
         value = id,
         onValueChange = { id = it },
@@ -180,16 +199,25 @@ private fun CredentialsForm(userId: String, apiKey: String, onSave: (String, Str
         onValueChange = { key = it },
         label = { Text("api_key") },
         singleLine = true,
-        visualTransformation = PasswordVisualTransformation(),
+        visualTransformation = if (showKey) VisualTransformation.None else PasswordVisualTransformation(),
+        trailingIcon = {
+            IconButton(onClick = { showKey = !showKey }) {
+                Icon(
+                    if (showKey) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
+                    contentDescription = if (showKey) "Hide api_key" else "Show api_key",
+                )
+            }
+        },
         modifier = Modifier.fillMaxWidth(),
     )
     Spacer(Modifier.height(6.dp))
-    var saved by remember { mutableStateOf(false) }
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        OutlinedButton(onClick = {
-            onSave(id, key)
-            saved = true
-        }) { Text("Save") }
-        if (saved) Text("Saved.", style = MaterialTheme.typography.labelMedium)
+    OutlinedButton(onClick = { onSave(id, key) }) { Text("Save") }
+    if (message != null) {
+        Text(
+            message.text,
+            style = MaterialTheme.typography.bodySmall,
+            color = if (message.isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+            modifier = Modifier.padding(top = 6.dp),
+        )
     }
 }

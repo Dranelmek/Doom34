@@ -34,15 +34,39 @@ class ApiErrorsTest {
         assertEquals(LoadError.Network, LoadError.from(IOException("timeout"), hasCredentials = true))
     }
 
+    private fun resolve(id: String, key: String) = CredentialParser.resolve(id, key)
+
     @Test
-    fun `parses pasted credentials line`() {
-        val c = CredentialParser.parse("&api_key=abc123DEF&user_id=987654")
-        assertEquals("987654", c?.userId)
-        assertEquals("abc123DEF", c?.apiKey)
+    fun `pasted line in api_key field fills both`() {
+        assertEquals(CredentialParser.Parsed("987654", "abc123DEF"), resolve("", "&api_key=abc123DEF&user_id=987654"))
     }
 
     @Test
-    fun `plain values are not treated as a pasted line`() {
-        assertNull(CredentialParser.parse("987654"))
+    fun `pasted line in user_id field fills both, any order`() {
+        assertEquals(CredentialParser.Parsed("42", "f00d"), resolve("&user_id=42&api_key=f00d", ""))
+    }
+
+    @Test
+    fun `html escaped, url encoded and colon formats`() {
+        assertEquals(CredentialParser.Parsed("7", "k1"), resolve("", "&amp;api_key=k1&amp;user_id=7"))
+        assertEquals(CredentialParser.Parsed("7", "k2"), resolve("", "%26api_key%3Dk2%26user_id%3D7"))
+        assertEquals(CredentialParser.Parsed("7", "k3"), resolve("", "api_key: \"k3\" user_id: 7"))
+    }
+
+    @Test
+    fun `plain values are used as-is`() {
+        assertEquals(CredentialParser.Parsed("987654", "abcdef0123"), resolve(" 987654 ", " abcdef0123 "))
+    }
+
+    @Test
+    fun `key-only paste reports missing user_id`() {
+        assertEquals(CredentialParser.Parsed(null, "abc"), resolve("", "&api_key=abc"))
+    }
+
+    @Test
+    fun `garbage gives nothing`() {
+        val p = resolve("not a number", "has spaces and = signs")
+        assertNull(p.userId)
+        assertNull(p.apiKey)
     }
 }
