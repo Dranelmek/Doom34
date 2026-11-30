@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
 import com.doom34.app.data.model.Post
+import com.doom34.app.data.repo.LargeImageCache
 import com.doom34.app.data.repo.PostRepository
 import com.doom34.app.data.repo.UserDataRepository
 import com.doom34.app.ui.browse.BrowseSessionStore
@@ -46,6 +47,8 @@ class ScrollModeViewModel @Inject constructor(
     private val sessions: BrowseSessionStore,
     private val posts: PostRepository,
     private val userData: UserDataRepository,
+    /** Original files for the tiled tall-image viewer, provided to the screen as LocalLargeImages. */
+    val largeImages: LargeImageCache,
 ) : ViewModel() {
 
     private val route = savedStateHandle.toRoute<ScrollRoute>()

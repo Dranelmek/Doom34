@@ -41,12 +41,15 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -73,6 +76,7 @@ import com.doom34.app.ui.actions.tagMenuActions
 import com.doom34.app.ui.components.TagMenuActions
 import com.doom34.app.ui.components.TagWithMenu
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.launch
 
 /**
  * Scroll mode, the main viewer. Media is fit to the screen width, and tall images scroll.
@@ -104,6 +108,7 @@ fun ScrollModeScreen(
     HideSystemBars()
     val settings = LocalAppSettings.current
 
+    CompositionLocalProvider(LocalLargeImages provides viewModel.largeImages) {
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         val currentIndex = if (settings.infiniteScroll) {
             InfiniteViewer(state, viewModel::onCurrentIndexChanged, onLongPress = actions::open)
@@ -125,6 +130,7 @@ fun ScrollModeScreen(
             onBack = onBack,
             onMenu = { state.items.getOrNull(currentIndex)?.let { actions.open(it.post) } },
         )
+    }
     }
     PostActionsSheet(actions, onOpenSearch)
 }
@@ -263,22 +269,38 @@ private fun PostMedia(
         VideoPlayer(url = post.fileUrl, play = play, modifier = modifier)
     } else {
         val scope = rememberCoroutineScope() // runs the double-tap zoom animation
-        AsyncImage(
-            model = post.displayUrl,
-            contentDescription = null,
-            contentScale = ContentScale.Fit,
-            modifier = modifier
-                .then(if (clip) Modifier.clipToBounds() else Modifier)
-                .pinchToZoom(zoom)
-                .pointerInput(post.id, zoom) {
-                    detectTapGestures(
-                        onLongPress = { onLongPress() },
-                        onDoubleTap = { position -> zoom.toggleAt(position, size, scope) },
-                    )
-                },
-        )
+        val imageModifier = modifier
+            .then(if (clip) Modifier.clipToBounds() else Modifier)
+            .pinchToZoom(zoom)
+            .pointerInput(post.id, zoom) {
+                detectTapGestures(
+                    onLongPress = { onLongPress() },
+                    onDoubleTap = { position -> zoom.toggleAt(position, size, scope) },
+                )
+            }
+        // Long strips: full-quality tiled original (see TallImage). Normal images and GIFs: the regular loader.
+        val largeImages = LocalLargeImages.current
+        var tiledFailed by remember(post.id) { mutableStateOf(false) }
+        if (largeImages != null && post.isTallStrip && !tiledFailed) {
+            TallImage(
+                url = post.fileUrl,
+                cache = largeImages,
+                onFailed = { tiledFailed = true },
+                modifier = imageModifier,
+            )
+        } else {
+            AsyncImage(
+                model = post.displayUrl,
+                contentDescription = null,
+                contentScale = ContentScale.Fit,
+                modifier = imageModifier,
+            )
+        }
     }
 }
+
+/** Long strips (taller than 2:1, not GIFs) get the tiled full-quality viewer. */
+private val Post.isTallStrip: Boolean get() = !isGif && widthOverHeight < TALL_MEDIA_RATIO
 
 /**
  * The post's tags as small boxes. Tapping one searches it, and long-pressing opens Favorite tag / Block tag.
@@ -344,10 +366,16 @@ private fun TopOverlay(state: ScrollUiState, currentIndex: Int, onBack: () -> Un
 @Composable
 private fun PreloadAhead(posts: List<Post>, currentIndex: Int, count: Int = 3) {
     val context = LocalContext.current
+    val largeImages = LocalLargeImages.current
     LaunchedEffect(currentIndex, posts.size) {
         val loader = SingletonImageLoader.get(context)
         posts.drop(currentIndex + 1).take(count).filterNot { it.isVideo }.forEach { post ->
-            loader.enqueue(ImageRequest.Builder(context).data(post.displayUrl).build())
+            if (largeImages != null && post.isTallStrip) {
+                // Long strips are shown from the original file (TallImage), so fetch that instead of the sample.
+                launch { runCatching { largeImages.get(post.fileUrl) } }
+            } else {
+                loader.enqueue(ImageRequest.Builder(context).data(post.displayUrl).build())
+            }
         }
     }
 }
