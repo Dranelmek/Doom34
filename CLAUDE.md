@@ -145,6 +145,9 @@ Change it only through `UserDataRepository`, which uses a mutex and an atomic wr
   If the source art changes, regenerate every `mipmap-*` density and `app/src/main/ic_launcher-playstore.png`.
 
 ## Status / next steps (keep this updated)
+**Tall images:** posts taller than 2:1 (not GIFs) use `TallImage`. It downloads the original file into `LargeImageCache` and
+decodes it in strips with BitmapRegionDecoder, because Coil caps bitmaps at 4096 px and GPU textures top out around 16k px,
+so a single bitmap would be blurry or blank. Don't route long strips back through AsyncImage.
 **v1.2** adds pinch-to-zoom (Zoom.kt: ZoomMath is pure and unit-tested, and it only consumes gestures with 2+ fingers or while
 zoomed), tag autocomplete (TagSearchField + SearchViewModel.suggestions, debounced), and returning to the last viewed
 post (ScrollModeViewModel.onCleared → BrowseSessionStore.exits → PagedGridViewModel / FavoritesViewModel → GridUiState.focusPostId).
